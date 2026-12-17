@@ -111,7 +111,7 @@ Assesment2/
 cd backend
 python3 -m venv venv
 source venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 cp .env.example .env        # fill in API keys, see below
 python manage.py migrate
 python manage.py runserver
@@ -142,10 +142,9 @@ values locally; the hosted deployment sets these as platform secrets.
   `docs/<topic>`, merged into `main` via PR.
 - **Commits:** [Conventional Commits](https://www.conventionalcommits.org/) —
   `type(scope): summary`, e.g. `feat(risk): add wind/rain/snow threshold classification`.
-- **Backend style:** PEP 8, formatted with `black`, linted with `flake8`,
-  imports sorted with `isort`. Type hints on all function signatures.
-- **Frontend style:** functional components and hooks only, formatted with
-  Prettier, linted with ESLint.
+- **Backend style:** PEP 8, formatted, linted and import-sorted with `ruff`. Type hints on all function signatures.
+- **Frontend style:** functional components and hooks only, linted with
+  `oxlint`.
 - **Business logic stays out of views/components:** routing, weather, and risk
   logic live in their own modules as pure, testable functions; views and
   components call into them and render results.
@@ -158,7 +157,7 @@ values locally; the hosted deployment sets these as platform secrets.
 - `risk/` and `recommendation/` are pure functions and are unit tested
   exhaustively, including every threshold boundary and load-rule override.
 - Run backend tests: `python manage.py test`
-- Run frontend tests: `npm test`
+- Lint: `ruff check .` (backend), `npm run lint` (frontend)
 
 ## Deployment
 
