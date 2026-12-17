@@ -1,56 +1,13 @@
-import type { ThreeElements } from '@react-three/fiber'
-import { useLayoutEffect, useMemo, useRef } from 'react'
-import {
-  type InstancedMesh,
-  MathUtils,
-  type Matrix4,
-  Object3D,
-  PlaneGeometry,
-  Vector3,
-} from 'three'
-import { createRibbon, distanceToRoad, ROAD_LENGTH, ROAD_WIDTH, roadPointAt } from './road'
+import { useMemo } from 'react'
+import { type Matrix4, Object3D, Vector3 } from 'three'
+import { createGroundTexture } from './groundTexture'
+import { Instances } from './Instances'
+import { createRibbon, ROAD_LENGTH, ROAD_WIDTH, roadPointAt } from './road'
+import { createTerrain } from './terrain'
+import { createPlants } from './treePlacement'
+import { Trees } from './Trees'
 
-const GROUND_SIZE = 720
-const TREE_COUNT = 900
 const POST_SPACING = 18
-
-function terrainHeight(x: number, z: number, roadDistance: number): number {
-  const hills =
-    9 + 7 * Math.sin(x * 0.021) * Math.cos(z * 0.026) + 4 * Math.sin(x * 0.053 + z * 0.041)
-  return -0.08 + MathUtils.smoothstep(roadDistance, 24, 95) * hills
-}
-
-function createTerrain() {
-  const geometry = new PlaneGeometry(GROUND_SIZE, GROUND_SIZE, 120, 120).rotateX(-Math.PI / 2)
-  const position = geometry.getAttribute('position')
-  for (let i = 0; i < position.count; i += 1) {
-    const x = position.getX(i)
-    const z = position.getZ(i)
-    position.setY(i, terrainHeight(x, z, distanceToRoad(x, z)))
-  }
-  geometry.computeVertexNormals()
-  return geometry
-}
-
-function createTreeMatrices() {
-  const random = MathUtils.seededRandom
-  random(7)
-  const dummy = new Object3D()
-  const matrices: Matrix4[] = []
-  while (matrices.length < TREE_COUNT) {
-    const x = (random() - 0.5) * 520
-    const z = (random() - 0.5) * 520
-    const roadDistance = distanceToRoad(x, z)
-    if (roadDistance < 19) continue
-    const scale = 0.7 + random() * 0.9
-    dummy.position.set(x, terrainHeight(x, z, roadDistance), z)
-    dummy.rotation.y = random() * Math.PI
-    dummy.scale.set(scale, scale * (0.9 + random() * 0.5), scale)
-    dummy.updateMatrix()
-    matrices.push(dummy.matrix.clone())
-  }
-  return matrices
-}
 
 function createPostMatrices() {
   const dummy = new Object3D()
@@ -67,29 +24,10 @@ function createPostMatrices() {
   return matrices
 }
 
-type InstancesProps = Omit<ThreeElements['instancedMesh'], 'args' | 'ref'> & {
-  matrices: Matrix4[]
-}
-
-function Instances({ matrices, children, ...props }: InstancesProps) {
-  const meshRef = useRef<InstancedMesh>(null)
-  useLayoutEffect(() => {
-    const mesh = meshRef.current
-    if (!mesh) return
-    matrices.forEach((matrix, i) => mesh.setMatrixAt(i, matrix))
-    mesh.instanceMatrix.needsUpdate = true
-    mesh.computeBoundingSphere()
-  }, [matrices])
-  return (
-    <instancedMesh ref={meshRef} args={[undefined, undefined, matrices.length]} {...props}>
-      {children}
-    </instancedMesh>
-  )
-}
-
 export function Landscape() {
   const terrain = useMemo(() => createTerrain(), [])
-  const trees = useMemo(() => createTreeMatrices(), [])
+  const plants = useMemo(() => createPlants(), [])
+  const groundTexture = useMemo(() => createGroundTexture(plants), [plants])
   const posts = useMemo(() => createPostMatrices(), [])
   const road = useMemo(
     () => ({
@@ -105,7 +43,7 @@ export function Landscape() {
   return (
     <>
       <mesh geometry={terrain} receiveShadow>
-        <meshStandardMaterial color="#7f8c5a" roughness={1} />
+        <meshStandardMaterial map={groundTexture} roughness={1} />
       </mesh>
       <mesh geometry={road.shoulder} receiveShadow>
         <meshStandardMaterial color="#a39a84" roughness={1} />
@@ -121,10 +59,7 @@ export function Landscape() {
       <mesh geometry={road.centre} receiveShadow>
         <meshStandardMaterial color="#f2b51d" />
       </mesh>
-      <Instances matrices={trees}>
-        <coneGeometry args={[2.1, 8.5, 7]} />
-        <meshStandardMaterial color="#3d5a41" roughness={1} flatShading />
-      </Instances>
+      <Trees plants={plants} />
       <Instances matrices={posts}>
         <boxGeometry args={[0.12, 1, 0.12]} />
         <meshStandardMaterial color="#f1f1ec" />
