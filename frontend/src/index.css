@@ -1,3 +1,12 @@
+:root {
+  --sign-green: #00674f;
+  --sign-yellow: #f9bd1e;
+  --ink: #1c2023;
+
+  color: var(--ink);
+  font-family: 'Overpass Variable', system-ui, sans-serif;
+}
+
 *,
 *::before,
 *::after {
@@ -6,5 +15,9 @@
 
 body {
   margin: 0;
-  font-family: system-ui, sans-serif;
+}
+
+:focus-visible {
+  outline: 3px solid var(--sign-yellow);
+  outline-offset: 2px;
 }

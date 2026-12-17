@@ -89,6 +89,7 @@ Assesment2/
 
 | Module | Responsibility |
 |---|---|
+| `features/landing/` | Opening 3D highway scene that introduces the trip form |
 | `features/trip-form/` | Collects origin, destination, departure date/time, and load weight |
 | `features/route-map/` | Renders the map: route polylines, checkpoint markers colored by risk, ETAs |
 | `features/weather-heatmap/` | Renders the corridor weather heatmap with the 0–48h forecast slider |
@@ -99,7 +100,7 @@ Assesment2/
 ## Tech stack
 
 - **Backend:** Django, Django REST Framework, Python
-- **Frontend:** React (Vite), a map library (Leaflet/Mapbox GL)
+- **Frontend:** React + TypeScript (Vite), Three.js for the landing scene, a map library (Leaflet/Mapbox GL)
 - **External APIs:** routing, geocoding, and weather providers (see
   [Environment variables](#environment-variables))
 
@@ -143,7 +144,7 @@ values locally; the hosted deployment sets these as platform secrets.
 - **Commits:** [Conventional Commits](https://www.conventionalcommits.org/) —
   `type(scope): summary`, e.g. `feat(risk): add wind/rain/snow threshold classification`.
 - **Backend style:** PEP 8, formatted, linted and import-sorted with `ruff`. Type hints on all function signatures.
-- **Frontend style:** functional components and hooks only, linted with
+- **Frontend style:** strict TypeScript, functional components and hooks only, linted with
   `oxlint`.
 - **Business logic stays out of views/components:** routing, weather, and risk
   logic live in their own modules as pure, testable functions; views and
