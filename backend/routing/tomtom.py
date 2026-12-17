@@ -20,6 +20,8 @@ BASE_URL = "https://api.tomtom.com"
 # TomTom stops calculating a route after about 30 seconds.
 TIMEOUT = httpx.Timeout(35, connect=5)
 METERS_PER_MILE = 1609.344
+# How close the truck must pass to a detour point, which is rarely on a road itself.
+VIA_RADIUS_METERS = 20_000
 
 MAX_MAIN_ROADS = 3
 MAIN_ROAD_MIN_SHARE = 0.05
@@ -91,8 +93,12 @@ def calculate_routes(
     *,
     route_type: str = "fastest",
     alternatives: int = 0,
+    via: Coordinate | None = None,
 ) -> list[Route]:
-    locations = f"{origin.lat},{origin.lon}:{destination.lat},{destination.lon}"
+    stops = [f"{origin.lat},{origin.lon}", f"{destination.lat},{destination.lon}"]
+    if via:
+        stops.insert(1, f"circle({via.lat:.5f},{via.lon:.5f},{VIA_RADIUS_METERS})")
+    locations = ":".join(stops)
     data = _get(
         f"/routing/1/calculateRoute/{locations}/json",
         {

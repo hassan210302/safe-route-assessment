@@ -6,7 +6,7 @@ from django.test import SimpleTestCase, override_settings
 from shapely import LineString
 
 from routing.geometry import shared_fraction
-from routing.services import select_distinct_routes
+from routing.services import detour_points, find_route_options, select_routes
 from routing.tomtom import Coordinate, Route, TomTomError, calculate_routes
 
 NORTH = LineString([(0, 0), (5, 2), (10, 0)])
@@ -48,16 +48,52 @@ class SharedFractionTests(SimpleTestCase):
         self.assertLess(shared_fraction(NORTH, SOUTH), 0.05)
 
 
-class SelectDistinctRoutesTests(SimpleTestCase):
+class SelectRoutesTests(SimpleTestCase):
     def test_drops_near_duplicate_when_three_distinct_routes_exist(self):
         candidates = [route(70, SOUTH), route(51, MIDDLE), route(60, NORTH), route(50, MIDDLE)]
-        minutes = [r.duration_minutes for r in select_distinct_routes(candidates)]
+        minutes = [r.duration_minutes for r in select_routes(candidates)]
         self.assertEqual(minutes, [50, 60, 70])
 
     def test_fills_with_similar_routes_when_too_few_are_distinct(self):
         candidates = [route(60, NORTH), route(52, MIDDLE), route(51, MIDDLE), route(50, MIDDLE)]
-        minutes = [r.duration_minutes for r in select_distinct_routes(candidates)]
+        minutes = [r.duration_minutes for r in select_routes(candidates)]
         self.assertEqual(minutes, [50, 51, 60])
+
+
+class FindRouteOptionsTests(SimpleTestCase):
+    origin = Coordinate(0, 0)
+    destination = Coordinate(0, 10)
+
+    def find(self, alternatives, detours=()):
+        def fake_calculate(origin, destination, *, route_type="fastest", alternatives=0, via=None):
+            if via:
+                self.vias.append(via)
+                return list(detours)
+            return list(found) if route_type == "fastest" else [route(51, MIDDLE)]
+
+        found = alternatives
+        self.vias = []
+        with patch("routing.services.calculate_routes", side_effect=fake_calculate):
+            return [r.duration_minutes for r in find_route_options(self.origin, self.destination)]
+
+    def test_skips_detours_when_three_distinct_routes_exist(self):
+        minutes = self.find([route(50, MIDDLE), route(60, NORTH), route(70, SOUTH)])
+        self.assertEqual((minutes, self.vias), ([50, 60, 70], []))
+
+    def test_detours_replace_a_near_duplicate(self):
+        minutes = self.find([route(50, MIDDLE), route(60, NORTH)], detours=[route(70, SOUTH)])
+        self.assertEqual(minutes, [50, 60, 70])
+        self.assertEqual(len(self.vias), 2)
+
+    def test_ignores_detours_that_take_far_longer(self):
+        minutes = self.find([route(50, MIDDLE), route(60, NORTH)], detours=[route(71, SOUTH)])
+        self.assertEqual(minutes, [50, 51, 60])
+
+    def test_detour_points_sit_on_both_sides_of_the_direct_line(self):
+        north, south = detour_points(self.origin, self.destination)
+        self.assertAlmostEqual(north.lat, 1.5)
+        self.assertAlmostEqual(south.lat, -1.5)
+        self.assertAlmostEqual(north.lon, 5)
 
 
 @override_settings(TOMTOM_API_KEY="secret-key")
