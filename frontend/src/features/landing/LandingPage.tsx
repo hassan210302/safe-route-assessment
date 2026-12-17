@@ -1,6 +1,5 @@
 import { lazy, Suspense, useCallback, useState } from 'react'
-import { TripForm } from '../trip-form/TripForm'
-import type { TripRequest } from '../trip-form/types'
+import { type Trip, TripForm } from '../trip-form/TripForm'
 import './landing.css'
 import { SceneBoundary } from './SceneBoundary'
 
@@ -9,13 +8,14 @@ const HighwayScene = lazy(() => import('./HighwayScene'))
 const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 interface LandingPageProps {
-  notice: string
-  onPlanTrip: (trip: TripRequest) => void
+  /** Set when returning to change a trip, which also skips the intro. */
+  initialTrip: Trip | null
+  onPlanTrip: (trip: Trip) => void
 }
 
-export function LandingPage({ notice, onPlanTrip }: LandingPageProps) {
-  const [revealed, setRevealed] = useState(prefersReducedMotion)
-  const [skipped, setSkipped] = useState(false)
+export function LandingPage({ initialTrip, onPlanTrip }: LandingPageProps) {
+  const [revealed, setRevealed] = useState(prefersReducedMotion || initialTrip !== null)
+  const [skipped, setSkipped] = useState(initialTrip !== null)
   const reveal = useCallback(() => setRevealed(true), [])
 
   const skip = () => {
@@ -37,10 +37,7 @@ export function LandingPage({ notice, onPlanTrip }: LandingPageProps) {
         <section className="landing__panel">
           <h1>Safe Route</h1>
           <p>Compare three routes by the weather your truck will meet on the way.</p>
-          <TripForm onSubmit={onPlanTrip} />
-          <p className="landing__notice" role="status">
-            {notice}
-          </p>
+          <TripForm initialTrip={initialTrip} onSubmit={onPlanTrip} />
         </section>
       ) : (
         <button type="button" className="landing__skip" onClick={skip}>

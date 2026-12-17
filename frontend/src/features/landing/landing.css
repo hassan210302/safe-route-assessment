@@ -39,14 +39,6 @@
   line-height: 1.45;
 }
 
-.landing__panel > .landing__notice {
-  margin: 0;
-}
-
-.landing__notice:not(:empty) {
-  padding-top: 14px;
-}
-
 .landing__skip {
   position: fixed;
   right: 24px;

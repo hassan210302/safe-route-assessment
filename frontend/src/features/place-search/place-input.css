@@ -1,0 +1,59 @@
+.place-input {
+  position: relative;
+  display: grid;
+  gap: 5px;
+}
+
+.place-input label {
+  font-weight: 600;
+}
+
+.place-input input {
+  width: 100%;
+  height: 46px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 7px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 500;
+}
+
+.place-input input::placeholder {
+  color: #687275;
+}
+
+.place-input ul {
+  position: absolute;
+  z-index: 2;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  margin: 0;
+  padding: 5px;
+  list-style: none;
+  border-radius: 9px;
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 10px 28px rgb(20 34 36 / 0.3);
+}
+
+.place-input li {
+  padding: 11px 10px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.place-input li[aria-selected='true'] {
+  background: #e3efeb;
+}
+
+.place-input__message {
+  margin: 0;
+  font-size: 0.9375rem;
+}
+
+.place-input__message:empty {
+  display: none;
+}

@@ -90,7 +90,9 @@ Assesment2/
 | Module | Responsibility |
 |---|---|
 | `features/landing/` | Opening 3D highway scene that introduces the trip form |
-| `features/trip-form/` | Collects origin, destination, departure date/time, and load weight |
+| `features/trip-form/` | Collects the trip details |
+| `features/place-search/` | Address box with live suggestions |
+| `features/routes/` | Lists the route options with time, distance and main roads |
 | `features/route-map/` | Renders the map: route polylines, checkpoint markers colored by risk, ETAs |
 | `features/weather-heatmap/` | Renders the corridor weather heatmap with the 0–48h forecast slider |
 | `features/recommendation/` | Shows the recommended route, the reasoning breakdown, and a comparison of all 3 routes |
@@ -133,8 +135,8 @@ to `http://localhost:8000`).
 ## Environment variables
 
 Neither `.env` file is committed. Each side ships a `.env.example` listing the
-required keys (routing/geocoding API key, weather API key, Django secret key,
-allowed hosts, frontend API base URL). Copy it to `.env` and fill in real
+required values (TomTom API key, Django secret key, allowed hosts, frontend API
+base URL). Copy it to `.env` and fill in real
 values locally; the hosted deployment sets these as platform secrets.
 
 ## Development conventions
