@@ -1,13 +1,53 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
+import { HighwayBackdrop } from './features/landing/HighwayBackdrop'
 import { LandingPage } from './features/landing/LandingPage'
+import { RoutesPage } from './features/routes/RoutesPage'
+import { useRouteSearch } from './features/routes/useRouteSearch'
+import type { Trip } from './features/trip-form/TripForm'
 
 export default function App() {
-  const [notice, setNotice] = useState('')
+  const [introSkipped, setIntroSkipped] = useState(false)
+  const [revealed, setRevealed] = useState(false)
+  const [trip, setTrip] = useState<Trip | null>(null)
+  const [isPlanning, setIsPlanning] = useState(true)
+  const { search, start, cancel } = useRouteSearch()
+
+  const reveal = useCallback(() => setRevealed(true), [])
+
+  const skipIntro = () => {
+    setIntroSkipped(true)
+    reveal()
+  }
+
+  const showRoutes = (nextTrip: Trip) => {
+    setTrip(nextTrip)
+    setIsPlanning(false)
+    void start(nextTrip)
+  }
+
+  const changeTrip = () => {
+    cancel()
+    setIsPlanning(true)
+  }
 
   return (
-    <LandingPage
-      notice={notice}
-      onPlanTrip={() => setNotice('Route planning is not connected yet.')}
-    />
+    <>
+      <HighwayBackdrop skipped={introSkipped} onReveal={reveal} />
+      {isPlanning || !trip ? (
+        <LandingPage
+          revealed={revealed}
+          initialTrip={trip}
+          onSkipIntro={skipIntro}
+          onPlanTrip={showRoutes}
+        />
+      ) : (
+        <RoutesPage
+          trip={trip}
+          search={search}
+          onRetry={() => void start(trip)}
+          onChangeTrip={changeTrip}
+        />
+      )}
+    </>
   )
 }
