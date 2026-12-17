@@ -20,6 +20,9 @@ function createCircuit() {
 const circuit = createCircuit()
 export const ROAD_LENGTH = circuit.getLength()
 
+/** A whole number of texture tiles, so surfaces stay seamless where the loop closes. */
+const TEXTURE_REPEATS = Math.round(ROAD_LENGTH / ROAD_WIDTH)
+
 const tangent = new Vector3()
 
 /** Writes the road position at `distance` metres, shifted `lateral` metres right of centre. */
@@ -39,12 +42,18 @@ interface RibbonOptions {
 }
 
 /** Builds a flat strip that follows the road. A `dash` of 0 gives a solid strip. */
-export function createRibbon({ width, offset = 0, height, dash = 0 }: RibbonOptions): BufferGeometry {
+export function createRibbon({
+  width,
+  offset = 0,
+  height,
+  dash = 0,
+}: RibbonOptions): BufferGeometry {
   const step = dash || 1.5
   // A multiple of three keeps the dash-gap-gap pattern seamless where the loop closes.
   const segments = Math.floor(ROAD_LENGTH / step / 3) * 3
   const positions: number[] = []
   const normals: number[] = []
+  const uvs: number[] = []
   const indices: number[] = []
   const point = new Vector3()
 
@@ -54,6 +63,7 @@ export function createRibbon({ width, offset = 0, height, dash = 0 }: RibbonOpti
       roadPointAt(distance, offset + side * width, point)
       positions.push(point.x, height, point.z)
       normals.push(0, 1, 0)
+      uvs.push(side + 0.5, (i / segments) * TEXTURE_REPEATS)
     }
     const isGap = dash > 0 && i % 3 !== 0
     if (i < segments && !isGap) {
@@ -65,6 +75,7 @@ export function createRibbon({ width, offset = 0, height, dash = 0 }: RibbonOpti
   const geometry = new BufferGeometry()
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3))
   geometry.setAttribute('normal', new Float32BufferAttribute(normals, 3))
+  geometry.setAttribute('uv', new Float32BufferAttribute(uvs, 2))
   geometry.setIndex(indices)
   return geometry
 }

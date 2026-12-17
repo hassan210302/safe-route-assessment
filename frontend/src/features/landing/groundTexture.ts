@@ -1,5 +1,6 @@
-import { CanvasTexture, MathUtils, SRGBColorSpace } from 'three'
+import { CanvasTexture, MathUtils, SRGBColorSpace, Vector3 } from 'three'
 import { GROUND_SIZE } from './terrain'
+import { ROAD_LENGTH, roadPointAt } from './road'
 import type { Plant } from './treePlacement'
 
 const TEXTURE_SIZE = 2048
@@ -7,7 +8,9 @@ const PIXELS_PER_METRE = TEXTURE_SIZE / GROUND_SIZE
 /** Ground offset of a shadow per metre of height, opposite the scene's sun. */
 const SHADOW_PER_METRE = { x: -26 / 38, z: -18 / 38 }
 const SHADOW_LAYERS = 4
-const PATCH_COLORS = ['#6d7c4b', '#939a64', '#7a8a50', '#a09c6a']
+const PATCH_COLORS = ['#5d6d40', '#858d57', '#6b7b45', '#928f5d']
+
+const VERGE_LAYERS = 14
 
 const random = MathUtils.seededRandom
 
@@ -22,6 +25,23 @@ function drawPatches(context: CanvasRenderingContext2D) {
     gradient.addColorStop(1, `${color}00`)
     context.fillStyle = gradient
     context.fillRect(x - radius, z - radius, radius * 2, radius * 2)
+  }
+}
+
+/** Feathers worn, dry ground out from the gravel shoulder so it has no hard edge. */
+function drawVerge(context: CanvasRenderingContext2D) {
+  const point = new Vector3()
+  context.beginPath()
+  for (let distance = 0; distance < ROAD_LENGTH; distance += 3) {
+    roadPointAt(distance, 0, point)
+    context.lineTo(point.x + GROUND_SIZE / 2, point.z + GROUND_SIZE / 2)
+  }
+  context.closePath()
+  context.lineJoin = 'round'
+  context.strokeStyle = 'rgb(163 155 126 / 0.09)'
+  for (let layer = 0; layer < VERGE_LAYERS; layer += 1) {
+    context.lineWidth = 15 + (15 * layer) / VERGE_LAYERS
+    context.stroke()
   }
 }
 
@@ -69,10 +89,11 @@ export function createGroundTexture(plants: Plant[]): CanvasTexture {
   const context = canvas.getContext('2d')
   if (context) {
     context.scale(PIXELS_PER_METRE, PIXELS_PER_METRE)
-    context.fillStyle = '#7f8c5a'
+    context.fillStyle = '#6c7a49'
     context.fillRect(0, 0, GROUND_SIZE, GROUND_SIZE)
     random(5)
     drawPatches(context)
+    drawVerge(context)
     context.fillStyle = 'rgba(28, 40, 34, 0.2)'
     for (const plant of plants) drawShadow(context, plant)
   }

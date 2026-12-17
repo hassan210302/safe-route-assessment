@@ -3,7 +3,8 @@ import { type Matrix4, Object3D, Vector3 } from 'three'
 import { createGroundTexture } from './groundTexture'
 import { Instances } from './Instances'
 import { createRibbon, ROAD_LENGTH, ROAD_WIDTH, roadPointAt } from './road'
-import { createTerrain } from './terrain'
+import { createGrainTexture, laneWear } from './surfaceTextures'
+import { createTerrain, GROUND_SIZE } from './terrain'
 import { createPlants } from './treePlacement'
 import { Trees } from './Trees'
 
@@ -29,6 +30,15 @@ export function Landscape() {
   const plants = useMemo(() => createPlants(), [])
   const groundTexture = useMemo(() => createGroundTexture(plants), [plants])
   const posts = useMemo(() => createPostMatrices(), [])
+  const textures = useMemo(() => {
+    const turf = createGrainTexture({ seed: 31, color: '#808080', contrast: 0.9 })
+    turf.repeat.set(GROUND_SIZE / 5, GROUND_SIZE / 5)
+    return {
+      turf,
+      gravel: createGrainTexture({ seed: 37, color: '#a39a84', contrast: 0.18 }),
+      asphalt: createGrainTexture({ seed: 43, color: '#3b3f43', contrast: 0.15, wear: laneWear }),
+    }
+  }, [])
   const road = useMemo(
     () => ({
       shoulder: createRibbon({ width: ROAD_WIDTH + 3.5, height: 0 }),
@@ -43,26 +53,26 @@ export function Landscape() {
   return (
     <>
       <mesh geometry={terrain} receiveShadow>
-        <meshStandardMaterial map={groundTexture} roughness={1} />
+        <meshLambertMaterial map={groundTexture} bumpMap={textures.turf} bumpScale={2} />
       </mesh>
       <mesh geometry={road.shoulder} receiveShadow>
-        <meshStandardMaterial color="#a39a84" roughness={1} />
+        <meshLambertMaterial map={textures.gravel} />
       </mesh>
       <mesh geometry={road.asphalt} receiveShadow>
-        <meshStandardMaterial color="#3b3f43" roughness={0.95} />
+        <meshLambertMaterial map={textures.asphalt} />
       </mesh>
       {[road.edgeLeft, road.edgeRight].map((geometry) => (
         <mesh key={geometry.uuid} geometry={geometry} receiveShadow>
-          <meshStandardMaterial color="#e9e9e4" />
+          <meshLambertMaterial color="#dcdcd6" />
         </mesh>
       ))}
       <mesh geometry={road.centre} receiveShadow>
-        <meshStandardMaterial color="#f2b51d" />
+        <meshLambertMaterial color="#e3a81c" />
       </mesh>
       <Trees plants={plants} />
       <Instances matrices={posts}>
         <boxGeometry args={[0.12, 1, 0.12]} />
-        <meshStandardMaterial color="#f1f1ec" />
+        <meshLambertMaterial color="#f1f1ec" />
       </Instances>
     </>
   )
