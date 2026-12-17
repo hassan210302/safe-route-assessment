@@ -1,0 +1,45 @@
+.trip-form {
+  display: grid;
+  gap: 14px;
+}
+
+.trip-form label {
+  display: grid;
+  gap: 5px;
+  font-weight: 600;
+}
+
+.trip-form input {
+  width: 100%;
+  min-width: 0;
+  height: 46px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 7px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.trip-form input::placeholder {
+  color: #687275;
+}
+
+.trip-form button {
+  height: 50px;
+  margin-top: 6px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--sign-yellow);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color 150ms;
+}
+
+.trip-form button:hover {
+  background: #ffd04d;
+}
