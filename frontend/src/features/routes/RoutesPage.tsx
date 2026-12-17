@@ -13,8 +13,9 @@ interface RoutesPageProps {
 
 export function RoutesPage({ trip, search, onRetry, onChangeTrip }: RoutesPageProps) {
   return (
-    <main className="routes-page">
-      <header>
+    <main className="stage">
+      <section className="routes-page">
+        <header>
         <h1>
           {trip.origin.label} to {trip.destination.label}
         </h1>
@@ -40,6 +41,7 @@ export function RoutesPage({ trip, search, onRetry, onChangeTrip }: RoutesPagePr
       )}
 
       {search.status === 'ready' && <RouteList routes={search.routes} />}
+      </section>
     </main>
   )
 }
