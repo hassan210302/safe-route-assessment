@@ -8,7 +8,7 @@ const REVEAL_AT = 0.74
 const SPEED = 17
 
 const OVERHEAD = { elevation: 1.52, azimuth: -2.5, radius: 135 }
-const ROADSIDE = { elevation: 0.17, azimuth: -0.62, radius: 17 }
+const ROADSIDE = { elevation: 0.17, azimuth: -0.62, radius: 16.5 }
 const PORTRAIT_RADIUS = 27
 
 const truck = new Vector3()
@@ -54,8 +54,10 @@ export function CameraRig({ travelledRef, skipped, still, onReveal }: CameraRigP
     // Interpolating the exponent keeps the zoom speed visually constant.
     const radius = OVERHEAD.radius * (endRadius / OVERHEAD.radius) ** t
 
-    roadPointAt(travelledRef.current + 2, LANE_OFFSET, truck)
-    roadPointAt(travelledRef.current + 8, LANE_OFFSET, forward).sub(truck).normalize()
+    roadPointAt(travelledRef.current + 3.5, LANE_OFFSET, truck)
+    roadPointAt(travelledRef.current + 9.5, LANE_OFFSET, forward)
+      .sub(truck)
+      .normalize()
     right.set(-forward.z, 0, forward.x)
     truck.y = 1.9
 
