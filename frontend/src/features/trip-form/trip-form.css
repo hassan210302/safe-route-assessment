@@ -19,3 +19,49 @@
 .trip-form button:hover {
   background: #ffd04d;
 }
+
+.trip-form__row {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 12px;
+}
+
+.trip-form label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.trip-form label input {
+  width: 100%;
+  min-width: 0;
+  height: 46px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.trip-form label input::placeholder {
+  color: #687275;
+}
+
+.trip-form__note {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 7px;
+  background: rgb(0 0 0 / 0.22);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+
+@media (max-width: 419px) {
+  .trip-form__row {
+    grid-template-columns: 1fr;
+  }
+}

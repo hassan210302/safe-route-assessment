@@ -6,6 +6,7 @@ TomTom's terms do not allow results to be cached on a server, so every call is l
 import re
 from collections import Counter
 from dataclasses import dataclass
+from datetime import datetime
 from itertools import pairwise
 from typing import Any
 from urllib.parse import quote
@@ -15,11 +16,12 @@ from django.conf import settings
 from shapely import LineString
 
 from routing.geometry import simplify
+from routing.progress import METERS_PER_MILE, Milestone, build_milestones
 
 BASE_URL = "https://api.tomtom.com"
 # TomTom stops calculating a route after about 30 seconds.
 TIMEOUT = httpx.Timeout(35, connect=5)
-METERS_PER_MILE = 1609.344
+KG_PER_LB = 0.45359237
 # How close the truck must pass to a detour point, which is rarely on a road itself.
 VIA_RADIUS_METERS = 20_000
 
@@ -53,6 +55,14 @@ class Route:
     duration_minutes: float
     main_roads: tuple[str, ...]
     path: LineString
+    milestones: list[Milestone]
+
+
+@dataclass(frozen=True)
+class Truck:
+    departure: datetime
+    # None routes without weight limits.
+    gross_weight_lb: float | None
 
 
 def _get(path: str, params: dict[str, Any]) -> dict[str, Any]:
@@ -90,6 +100,7 @@ def search_places(query: str, limit: int = 5) -> list[Place]:
 def calculate_routes(
     origin: Coordinate,
     destination: Coordinate,
+    truck: Truck,
     *,
     route_type: str = "fastest",
     alternatives: int = 0,
@@ -99,14 +110,22 @@ def calculate_routes(
     if via:
         stops.insert(1, f"circle({via.lat:.5f},{via.lon:.5f},{VIA_RADIUS_METERS})")
     locations = ":".join(stops)
+    params = (
+        {}
+        if truck.gross_weight_lb is None
+        else {"vehicleWeight": round(truck.gross_weight_lb * KG_PER_LB)}
+    )
     data = _get(
         f"/routing/1/calculateRoute/{locations}/json",
         {
+            **params,
             "travelMode": "truck",
             "vehicleCommercial": "true",
             "routeType": route_type,
             "maxAlternatives": alternatives,
             "instructionsType": "coded",
+            "departAt": truck.departure.isoformat(timespec="seconds"),
+            "extendedRouteRepresentation": ["distance", "travelTime"],
         },
     )
     return [_parse_route(route) for route in data["routes"]]
@@ -121,6 +140,7 @@ def _parse_route(data: dict[str, Any]) -> Route:
         duration_minutes=data["summary"]["travelTimeInSeconds"] / 60,
         main_roads=_main_roads(data["guidance"]["instructions"], data["summary"]["lengthInMeters"]),
         path=simplify(points),
+        milestones=build_milestones(points, data["progress"]),
     )
 
 

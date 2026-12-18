@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react'
 import { HighwayBackdrop } from './features/landing/HighwayBackdrop'
 import { LandingPage } from './features/landing/LandingPage'
 import { RoutesPage } from './features/routes/RoutesPage'
-import { useRouteSearch } from './features/routes/useRouteSearch'
+import { useTripPlan } from './features/routes/useTripPlan'
 import type { Trip } from './features/trip-form/TripForm'
 
 export default function App() {
@@ -10,7 +10,7 @@ export default function App() {
   const [revealed, setRevealed] = useState(false)
   const [trip, setTrip] = useState<Trip | null>(null)
   const [isPlanning, setIsPlanning] = useState(true)
-  const { search, start, cancel } = useRouteSearch()
+  const { plan, weather, start, loadInterval, cancel } = useTripPlan()
 
   const reveal = useCallback(() => setRevealed(true), [])
 
@@ -43,7 +43,11 @@ export default function App() {
       ) : (
         <RoutesPage
           trip={trip}
-          search={search}
+          plan={plan}
+          weather={weather}
+          onIntervalChange={(routes, interval) =>
+            void loadInterval(routes, trip.departure, interval)
+          }
           onRetry={() => void start(trip)}
           onChangeTrip={changeTrip}
         />

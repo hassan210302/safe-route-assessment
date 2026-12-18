@@ -1,6 +1,7 @@
 .routes-page {
   width: min(100%, 540px);
-  overflow: hidden;
+  max-height: calc(100dvh - 2 * clamp(16px, 5vw, 72px));
+  overflow: auto;
   border-radius: 18px;
   background: #fff;
   box-shadow: 0 14px 34px rgb(20 34 36 / 0.32);
@@ -9,7 +10,7 @@
 .routes-page header {
   display: grid;
   justify-items: start;
-  gap: 14px;
+  gap: 8px;
   padding: 26px 28px;
   border-radius: 18px 18px 0 0;
   background: var(--sign-green);
@@ -24,6 +25,64 @@
   font-size: 1.625rem;
   line-height: 1.2;
   text-wrap: balance;
+}
+
+.routes-page header p {
+  margin: 0 0 8px;
+}
+
+.routes-page__warning {
+  margin: 16px 28px 0;
+  padding: 12px 14px;
+  border-left: 5px solid var(--sign-yellow);
+  border-radius: 4px;
+  background: #fff6d9;
+  line-height: 1.4;
+}
+
+.routes-page__warning p {
+  margin: 0 0 10px;
+}
+
+.interval-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 18px 28px 0;
+  padding: 0;
+  border: 0;
+}
+
+.interval-picker legend {
+  float: left;
+  margin-right: 6px;
+  padding: 0;
+  font-weight: 600;
+}
+
+.interval-picker label {
+  padding: 7px 13px 5px;
+  border-radius: 7px;
+  box-shadow: inset 0 0 0 2px #c5cfcd;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.interval-picker input {
+  position: absolute;
+  opacity: 0;
+}
+
+.interval-picker label:has(:checked) {
+  background: var(--ink);
+  color: #fff;
+  box-shadow: none;
+}
+
+.interval-picker label:has(:focus-visible) {
+  outline: 3px solid var(--sign-green);
+  outline-offset: 2px;
 }
 
 .routes-page button {
@@ -135,9 +194,15 @@
   font-size: 1.125rem;
 }
 
+.routes-page__note a {
+  color: inherit;
+}
+
 .routes-page__note {
   margin: 16px 28px 22px;
   color: #556064;
+  font-size: 0.9375rem;
+  line-height: 1.45;
 }
 
 .routes-page :focus-visible {
@@ -149,7 +214,7 @@
     grid-template-columns: 1fr auto;
   }
 
-  .route-list > li > div {
+  .route-list > li > div:first-child {
     grid-column: 1 / -1;
   }
 
@@ -166,5 +231,11 @@
 @media (prefers-reduced-motion: reduce) {
   .routes-page__road {
     animation: none;
+  }
+}
+
+@media (max-width: 899px) {
+  .routes-page {
+    max-height: none;
   }
 }

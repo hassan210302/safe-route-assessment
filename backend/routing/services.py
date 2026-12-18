@@ -1,9 +1,10 @@
 import math
 from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, replace
 
 from routing.geometry import shared_fraction
-from routing.tomtom import Coordinate, NoRouteError, Route, calculate_routes
+from routing.tomtom import Coordinate, NoRouteError, Route, Truck, calculate_routes
 
 ROUTE_COUNT = 3
 MAX_SHARED_FRACTION = 0.7
@@ -13,23 +14,44 @@ DETOUR_OFFSET = 0.15
 MAX_DETOUR_SLOWDOWN = 1.4
 
 
-def find_route_options(origin: Coordinate, destination: Coordinate) -> list[Route]:
+@dataclass(frozen=True)
+class RouteOptions:
+    routes: list[Route]
+    weight_limits_ignored: bool
+
+
+def find_route_options(origin: Coordinate, destination: Coordinate, truck: Truck) -> RouteOptions:
     """Returns up to three truck routes, fastest first.
 
-    TomTom's alternatives sometimes miss a good route that its "shortest" mode finds,
-    so both are requested. If they still overlap too much, routes forced through a
+    If no road can carry the truck's weight, routes that ignore weight limits are
+    returned instead, so the driver still has options to review.
+    """
+    try:
+        return RouteOptions(_find_route_options(origin, destination, truck), False)
+    except NoRouteError:
+        unlimited = replace(truck, gross_weight_lb=None)
+        return RouteOptions(_find_route_options(origin, destination, unlimited), True)
+
+
+def _find_route_options(origin: Coordinate, destination: Coordinate, truck: Truck) -> list[Route]:
+    """Combines TomTom's alternatives, its shortest route and, if needed, detours.
+
+    The alternatives sometimes miss a good route that the "shortest" mode finds, so
+    both are requested. If they still overlap too much, routes forced through a
     point on either side of the direct line fill the gap.
     """
     with ThreadPoolExecutor(max_workers=2) as executor:
         fastest = executor.submit(
-            calculate_routes, origin, destination, alternatives=ROUTE_COUNT - 1
+            calculate_routes, origin, destination, truck, alternatives=ROUTE_COUNT - 1
         )
-        shortest = executor.submit(calculate_routes, origin, destination, route_type="shortest")
+        shortest = executor.submit(
+            calculate_routes, origin, destination, truck, route_type="shortest"
+        )
         candidates = [*fastest.result(), *shortest.result()]
 
         if len(distinct_routes(candidates)) < ROUTE_COUNT:
             detours = executor.map(
-                lambda via: _route_via(origin, destination, via),
+                lambda via: _route_via(origin, destination, truck, via),
                 detour_points(origin, destination),
             )
             slowest_allowed = MAX_DETOUR_SLOWDOWN * min(r.duration_minutes for r in candidates)
@@ -43,9 +65,11 @@ def find_route_options(origin: Coordinate, destination: Coordinate) -> list[Rout
     return select_routes(candidates)
 
 
-def _route_via(origin: Coordinate, destination: Coordinate, via: Coordinate) -> list[Route]:
+def _route_via(
+    origin: Coordinate, destination: Coordinate, truck: Truck, via: Coordinate
+) -> list[Route]:
     try:
-        return calculate_routes(origin, destination, via=via)
+        return calculate_routes(origin, destination, truck, via=via)
     except NoRouteError:
         return []
 

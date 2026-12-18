@@ -1,0 +1,107 @@
+.route-weather {
+  grid-column: 1 / -1;
+  color: #414b4f;
+  font-size: 0.9375rem;
+}
+
+.route-weather progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  margin-bottom: 8px;
+  border: 0;
+  border-radius: 3px;
+  overflow: hidden;
+  background: #dfe5e4;
+  accent-color: var(--sign-green);
+}
+
+.route-weather progress::-webkit-progress-bar {
+  background: #dfe5e4;
+}
+
+.route-weather progress::-webkit-progress-value {
+  background: var(--sign-green);
+  transition: width 200ms;
+}
+
+.route-weather dl {
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 10px;
+}
+
+.route-weather dt {
+  font-size: 0.8125rem;
+}
+
+.route-weather dd {
+  margin: 0;
+  color: var(--ink);
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.route-list .route-weather p {
+  margin: 0 0 10px;
+  text-align: left;
+}
+
+.routes-page .route-weather > button {
+  min-height: 0;
+  padding: 0;
+  background: none;
+  color: var(--sign-green);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.routes-page .route-weather > button:hover {
+  background: none;
+  color: var(--ink);
+}
+
+.route-weather table {
+  width: 100%;
+  margin-top: 12px;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.route-weather th,
+.route-weather td {
+  padding: 7px 0 7px 10px;
+  border-top: 1px solid #e3e8e7;
+  text-align: right;
+  font-weight: 500;
+}
+
+.route-weather th:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+.route-weather thead th {
+  border-top: 0;
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.route-weather td[colspan] {
+  text-align: center;
+  color: #687275;
+}
+
+@media (max-width: 479px) {
+  .route-weather dl {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .route-weather table {
+    font-size: 0.8125rem;
+  }
+}
