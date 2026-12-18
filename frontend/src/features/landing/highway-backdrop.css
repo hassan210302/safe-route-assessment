@@ -1,7 +1,60 @@
 .highway-backdrop {
   position: fixed;
   inset: 0;
-  background: #bfd0d6;
+  /* The grass seen from above in the opening shot, so the scene fades in without a flash. */
+  background: #94a871;
+}
+
+.scene-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 18px;
+  background: var(--sign-green);
+  color: #fff;
+}
+
+.scene-loading p {
+  margin: 0;
+  font-size: clamp(2rem, 6vw, 3.25rem);
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+
+/* A strip of road with the centre line moving past. */
+.scene-loading span {
+  width: min(60vw, 280px);
+  height: 14px;
+  border-radius: 7px;
+  background:
+    repeating-linear-gradient(90deg, var(--sign-yellow) 0 22px, transparent 22px 44px) 0 50% / 200%
+      4px no-repeat,
+    var(--ink);
+  animation: road-lines 600ms linear infinite;
+}
+
+@keyframes road-lines {
+  to {
+    background-position: -44px 50%, 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene-loading span {
+    animation: none;
+  }
+}
+
+.highway-backdrop canvas {
+  animation: scene-in 500ms ease-out both;
+}
+
+@keyframes scene-in {
+  from {
+    opacity: 0;
+  }
 }
 
 /* Places a page's panel beside the truck, or below it on narrow screens. */

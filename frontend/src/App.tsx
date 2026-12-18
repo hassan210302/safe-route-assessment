@@ -10,7 +10,7 @@ export default function App() {
   const [revealed, setRevealed] = useState(false)
   const [trip, setTrip] = useState<Trip | null>(null)
   const [isPlanning, setIsPlanning] = useState(true)
-  const { plan, weather, start, loadInterval, cancel } = useTripPlan()
+  const { plan, weather, assessment, risks, start, loadInterval, cancel } = useTripPlan()
 
   const reveal = useCallback(() => setRevealed(true), [])
 
@@ -45,8 +45,10 @@ export default function App() {
           trip={trip}
           plan={plan}
           weather={weather}
+          assessment={assessment}
+          risks={risks}
           onIntervalChange={(routes, interval) =>
-            void loadInterval(routes, trip.departure, interval)
+            void loadInterval(routes, trip, interval)
           }
           onRetry={() => void start(trip)}
           onChangeTrip={changeTrip}

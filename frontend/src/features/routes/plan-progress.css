@@ -1,0 +1,92 @@
+.plan-progress {
+  position: sticky;
+  bottom: 0;
+  padding: 12px 28px 14px;
+  border-top: 1px solid #dfe5e4;
+  background: #fff;
+}
+
+.plan-progress progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  margin-bottom: 10px;
+  border: 0;
+  border-radius: 3px;
+  overflow: hidden;
+  background: #dfe5e4;
+  accent-color: var(--sign-green);
+}
+
+.plan-progress progress::-webkit-progress-bar {
+  background: #dfe5e4;
+}
+
+.plan-progress progress::-webkit-progress-value {
+  background: var(--sign-green);
+  transition: width 250ms;
+}
+
+.plan-progress ol {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
+.plan-progress li {
+  display: grid;
+  align-content: start;
+  color: #687275;
+}
+
+.plan-progress strong {
+  color: var(--ink);
+}
+
+.plan-progress strong::before {
+  content: '';
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px #c5cfcd;
+}
+
+.plan-progress li[data-state='active'] strong::before {
+  box-shadow: inset 0 0 0 2px var(--sign-yellow);
+  background: var(--sign-yellow);
+  animation: step-pulse 900ms ease-in-out infinite alternate;
+}
+
+.plan-progress li[data-state='done'] strong::before {
+  box-shadow: none;
+  background: var(--sign-green);
+}
+
+@keyframes step-pulse {
+  to {
+    opacity: 0.35;
+  }
+}
+
+@media (max-width: 599px) {
+  .plan-progress {
+    padding-inline: 18px;
+  }
+
+  .plan-progress ol {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plan-progress li[data-state='active'] strong::before {
+    animation: none;
+  }
+}

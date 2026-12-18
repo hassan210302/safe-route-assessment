@@ -1,10 +1,19 @@
-import { formatArrival, formatMiles, formatPrecipitation, formatSpeed } from '../../lib/format'
+import { RiskChip } from '../../components/RiskChip'
+import type { CheckpointRisk } from '../../lib/api'
+import {
+  formatArrival,
+  formatInches,
+  formatMiles,
+  formatPrecipitation,
+  formatSpeed,
+} from '../../lib/format'
 import type { Checkpoint, Reading, WeatherByCheckpoint } from './checkpoints'
 import './route-weather.css'
 
 interface RouteWeatherProps {
   checkpoints: Checkpoint[]
   weather: WeatherByCheckpoint
+  risks: Readonly<Record<string, CheckpointRisk>>
   expanded: boolean
   onToggle: () => void
 }
@@ -16,7 +25,13 @@ function highest(readings: Reading[], pick: (reading: Reading) => number): numbe
 }
 
 /** One route's weather: a progress bar while loading, then the worst conditions and a table. */
-export function RouteWeather({ checkpoints, weather, expanded, onToggle }: RouteWeatherProps) {
+export function RouteWeather({
+  checkpoints,
+  weather,
+  risks,
+  expanded,
+  onToggle,
+}: RouteWeatherProps) {
   const states = checkpoints.map(({ key }) => weather[key])
   const readings = states.filter(isReading)
   const loaded = states.filter((state) => state !== undefined).length
@@ -59,33 +74,34 @@ export function RouteWeather({ checkpoints, weather, expanded, onToggle }: Route
       </button>
 
       {expanded && (
+        <div className="route-weather__table">
         <table>
           <thead>
             <tr>
               <th scope="col">Mile</th>
               <th scope="col">Arrives</th>
-              <th scope="col">Wind</th>
-              <th scope="col">Gusts</th>
-              <th scope="col">Rain</th>
-              <th scope="col">Snow</th>
+              <th scope="col">Wind mph</th>
+              <th scope="col">Rain in/hr</th>
+              <th scope="col">Snow in/hr</th>
+              <th scope="col">Risk</th>
             </tr>
           </thead>
           <tbody>
             {checkpoints.map((checkpoint) => {
               const state = weather[checkpoint.key]
+              const risk = risks[checkpoint.key]
               return (
                 <tr key={checkpoint.key}>
                   <th scope="row">{formatMiles(checkpoint.miles)}</th>
                   <td>{formatArrival(checkpoint.arrival)}</td>
                   {isReading(state) ? (
                     <>
-                      <td>{formatSpeed(state.windMph)}</td>
-                      <td>{formatSpeed(state.gustMph)}</td>
-                      <td>{formatPrecipitation(state.rainInPerHr)}</td>
-                      <td>{formatPrecipitation(state.snowInPerHr)}</td>
+                      <td>{Math.round(state.windMph)}</td>
+                      <td>{formatInches(state.rainInPerHr)}</td>
+                      <td>{formatInches(state.snowInPerHr)}</td>
                     </>
                   ) : (
-                    <td colSpan={4}>
+                    <td colSpan={3}>
                       {state === undefined
                         ? 'Checking'
                         : state === 'failed'
@@ -93,11 +109,17 @@ export function RouteWeather({ checkpoints, weather, expanded, onToggle }: Route
                           : 'No forecast yet'}
                     </td>
                   )}
+                  <td>
+                    {risk && isReading(state) && (
+                      <RiskChip level={risk[0]} detail={risk[4] ? '(load)' : undefined} />
+                    )}
+                  </td>
                 </tr>
               )
             })}
           </tbody>
         </table>
+        </div>
       )}
     </div>
   )

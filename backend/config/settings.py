@@ -67,7 +67,12 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [],
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.ScopedRateThrottle"],
-    "DEFAULT_THROTTLE_RATES": {"places": "60/min", "routes": "10/min", "weather": "30/min"},
+    "DEFAULT_THROTTLE_RATES": {
+        "places": "60/min",
+        "routes": "10/min",
+        "weather": "30/min",
+        "recommendation": "60/min",
+    },
 }
 
 CACHES = {

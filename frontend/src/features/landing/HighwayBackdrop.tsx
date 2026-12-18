@@ -12,12 +12,22 @@ interface HighwayBackdropProps {
   onReveal: () => void
 }
 
+/** Shown for the moment it takes to download and start the 3D scene. */
+function SceneLoading() {
+  return (
+    <div className="scene-loading">
+      <p>Safe Route</p>
+      <span />
+    </div>
+  )
+}
+
 /** The moving highway scene, kept mounted behind every page so the truck never restarts. */
 export function HighwayBackdrop({ skipped, onReveal }: HighwayBackdropProps) {
   return (
     <div className="highway-backdrop" aria-hidden="true">
       <SceneBoundary onError={onReveal}>
-        <Suspense fallback={null}>
+        <Suspense fallback={<SceneLoading />}>
           <HighwayScene skipped={skipped} still={prefersReducedMotion} onReveal={onReveal} />
         </Suspense>
       </SceneBoundary>

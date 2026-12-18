@@ -64,9 +64,13 @@
   color: var(--ink);
 }
 
+.route-weather__table {
+  margin-top: 12px;
+  overflow-x: auto;
+}
+
 .route-weather table {
   width: 100%;
-  margin-top: 12px;
   border-collapse: collapse;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -103,5 +107,14 @@
 
   .route-weather table {
     font-size: 0.8125rem;
+  }
+
+  .route-weather th,
+  .route-weather td {
+    padding-left: 6px;
+  }
+
+  .route-weather thead th {
+    white-space: normal;
   }
 }
