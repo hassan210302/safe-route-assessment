@@ -31,6 +31,20 @@ class LocationBudget:
                 self._spent.append((self._clock(), granted))
             return max(granted, 0)
 
+    def take_all(self, wanted: int, keep_free: int) -> bool:
+        """Reserves all of `wanted`, but only if `keep_free` locations would still be left.
+
+        Lets optional work, such as the heatmap, stand aside for the checkpoint weather
+        that the recommendation depends on.
+        """
+        with self._lock:
+            self._forget_old()
+            used = sum(count for _, count in self._spent)
+            if used + wanted + keep_free > self._limit:
+                return False
+            self._spent.append((self._clock(), wanted))
+            return True
+
     def seconds_until_free(self) -> float:
         """How long until the oldest reservation leaves the window."""
         with self._lock:
@@ -41,3 +55,7 @@ class LocationBudget:
         cutoff = self._clock() - self._window
         while self._spent and self._spent[0][0] <= cutoff:
             self._spent.popleft()
+
+
+# Open-Meteo allows 600 locations a minute. The margin covers clock differences.
+forecast_budget = LocationBudget(limit=550, window_seconds=60)
