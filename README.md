@@ -321,6 +321,8 @@ values locally; the hosted deployment sets these as platform secrets.
 
 ## Deployment
 
+**Live app:** https://safe-route-iuqi.onrender.com/
+
 The app is hosted on Render as one free web service, built from the
 `Dockerfile` in the repo root:
 
