@@ -9,8 +9,8 @@ from routing import tomtom
 from routing.serializers import (
     PlaceSearchSerializer,
     PlaceSerializer,
+    RouteOptionsSerializer,
     RouteRequestSerializer,
-    RouteSerializer,
 )
 from routing.services import find_route_options
 
@@ -44,10 +44,10 @@ class RouteOptionsView(APIView):
         params = RouteRequestSerializer(data=request.data)
         params.is_valid(raise_exception=True)
         try:
-            routes = find_route_options(**params.validated_data)
+            options = find_route_options(**params.validated_data)
         except tomtom.NoRouteError as error:
             raise NotFound("No truck route connects these two places.") from error
         except tomtom.TomTomError as error:
             logger.warning("Route calculation failed: %s", error)
             raise RoutingUnavailable from error
-        return Response(RouteSerializer(routes, many=True).data)
+        return Response(RouteOptionsSerializer(options).data)
