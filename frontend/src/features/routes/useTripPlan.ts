@@ -1,9 +1,13 @@
 import { useCallback, useRef, useState } from 'react'
 import {
   ApiError,
+  type AssessmentCheckpoint,
+  type CheckpointRisk,
+  fetchAssessment,
   fetchRoutes,
   type RouteOption,
   streamWeather,
+  type TripAssessment,
   type WeatherMessage,
 } from '../../lib/api'
 import type { Trip } from '../trip-form/TripForm'
@@ -29,6 +33,14 @@ export interface WeatherState {
   /** Checkpoints waiting for the forecast service's per-minute limit to free up. */
   waiting: number
 }
+
+export type Assessment =
+  | { status: 'waiting' }
+  | { status: 'scoring' }
+  | { status: 'error'; message: string }
+  | { status: 'ready'; result: TripAssessment; scored: number }
+
+export type RiskByCheckpoint = Readonly<Record<string, CheckpointRisk>>
 
 const NO_WEATHER: WeatherState = { byCheckpoint: {}, interval: 10, error: '', waiting: 0 }
 
@@ -57,28 +69,76 @@ function toUpdates(message: ResultMessage, keys: string[]): Record<string, Check
   }
   for (const [index, windMph, gustMph, rainInPerHr, snowInPerHr] of message.readings) {
     updates[keys[index]!] =
-      windMph === null || gustMph === undefined || rainInPerHr === undefined || snowInPerHr === undefined
+      windMph === null ||
+      gustMph === undefined ||
+      rainInPerHr === undefined ||
+      snowInPerHr === undefined
         ? 'unavailable'
         : { windMph, gustMph, rainInPerHr, snowInPerHr }
   }
   return updates
 }
 
-/** Loads the routes for a trip, then streams in the weather at each checkpoint. */
+/** Loads a trip in stages: routes, then weather per checkpoint, then risk and the ranking. */
 export function useTripPlan() {
   const [plan, setPlan] = useState<TripPlan>({ status: 'loading' })
   const [weather, setWeather] = useState(NO_WEATHER)
+  const [assessment, setAssessment] = useState<Assessment>({ status: 'waiting' })
+  const [risks, setRisks] = useState<RiskByCheckpoint>({})
   const controllerRef = useRef<AbortController>(null)
   // Mirrors the loaded weather so a new request can skip checkpoints that already have it.
   const loadedRef = useRef<Record<string, CheckpointWeather>>({})
 
+  /** Sends the weather loaded so far to the risk engine and stores its verdict. */
+  const assess = useCallback(
+    async (routes: RouteOption[], trip: Trip, interval: IntervalMiles, signal: AbortSignal) => {
+      const checkpointsByRoute = routes.map((route, index) =>
+        checkpointsFor(route, index, trip.departure, interval),
+      )
+      setAssessment({ status: 'scoring' })
+      try {
+        const result = await fetchAssessment(
+          {
+            load_weight_lb: trip.loadWeightLb,
+            routes: routes.map((route, index) => ({
+              duration_minutes: route.duration_minutes,
+              checkpoints: checkpointsByRoute[index]!.map(({ key, miles }): AssessmentCheckpoint => {
+                const reading = loadedRef.current[key]
+                return typeof reading === 'object'
+                  ? [miles, reading.windMph, reading.rainInPerHr, reading.snowInPerHr]
+                  : [miles, null]
+              }),
+            })),
+          },
+          signal,
+        )
+        if (signal.aborted) return
+
+        const scored: Record<string, CheckpointRisk> = {}
+        result.routes.forEach((route, routeIndex) => {
+          route.checkpoints.forEach((risk, index) => {
+            if (risk) scored[checkpointsByRoute[routeIndex]![index]!.key] = risk
+          })
+        })
+        setRisks((current) => ({ ...current, ...scored }))
+        setAssessment({ status: 'ready', result, scored: Object.keys(scored).length })
+      } catch (error) {
+        if (signal.aborted) return
+        const message = error instanceof ApiError ? error.message : 'Could not score the routes.'
+        setAssessment({ status: 'error', message })
+      }
+    },
+    [],
+  )
+
   const loadWeather = useCallback(
-    async (routes: RouteOption[], departure: Date, interval: IntervalMiles, signal: AbortSignal) => {
+    async (routes: RouteOption[], trip: Trip, interval: IntervalMiles, signal: AbortSignal) => {
       let remaining = coarsestFirst(
-        routes.flatMap((route, index) => checkpointsFor(route, index, departure, interval)),
+        routes.flatMap((route, index) => checkpointsFor(route, index, trip.departure, interval)),
       ).filter(({ key }) => typeof (loadedRef.current[key] ?? 'failed') === 'string')
       for (const { key } of remaining) delete loadedRef.current[key]
       setWeather({ byCheckpoint: { ...loadedRef.current }, interval, error: '', waiting: 0 })
+      setAssessment({ status: 'waiting' })
 
       const apply = (updates: Record<string, CheckpointWeather>, error = '') => {
         if (signal.aborted) return
@@ -111,7 +171,11 @@ export function useTripPlan() {
 
           remaining = remaining.filter((checkpoint) => deferred.has(checkpoint.key))
           setWaiting(remaining.length)
-          if (remaining.length > 0) await wait(retryAfterSeconds, signal)
+          if (remaining.length > 0) {
+            // Score what has arrived, so the driver sees a first verdict during the wait.
+            await assess(routes, trip, interval, signal)
+            await wait(retryAfterSeconds, signal)
+          }
         }
       } catch (error) {
         const unloaded = remaining
@@ -121,8 +185,9 @@ export function useTripPlan() {
         apply(Object.fromEntries(unloaded.map((key) => [key, 'failed' as const])), message)
         setWaiting(0)
       }
+      if (!signal.aborted) await assess(routes, trip, interval, signal)
     },
-    [],
+    [assess],
   )
 
   const restart = useCallback(() => {
@@ -137,6 +202,8 @@ export function useTripPlan() {
       loadedRef.current = {}
       setPlan({ status: 'loading' })
       setWeather(NO_WEATHER)
+      setAssessment({ status: 'waiting' })
+      setRisks({})
       try {
         const { routes, weight_limits_ignored } = await fetchRoutes(
           {
@@ -149,10 +216,11 @@ export function useTripPlan() {
         )
         if (signal.aborted) return
         setPlan({ status: 'ready', routes, weightLimitsIgnored: weight_limits_ignored })
-        await loadWeather(routes, trip.departure, defaultInterval(routes), signal)
+        await loadWeather(routes, trip, defaultInterval(routes), signal)
       } catch (error) {
         if (signal.aborted) return
-        const message = error instanceof ApiError ? error.message : 'Could not load routes. Try again.'
+        const message =
+          error instanceof ApiError ? error.message : 'Could not load routes. Try again.'
         setPlan({ status: 'error', message })
       }
     },
@@ -161,12 +229,12 @@ export function useTripPlan() {
 
   /** Loads whatever the given spacing still needs. Also retries failed checkpoints. */
   const loadInterval = useCallback(
-    (routes: RouteOption[], departure: Date, interval: IntervalMiles) =>
-      loadWeather(routes, departure, interval, restart()),
+    (routes: RouteOption[], trip: Trip, interval: IntervalMiles) =>
+      loadWeather(routes, trip, interval, restart()),
     [restart, loadWeather],
   )
 
   const cancel = useCallback(() => controllerRef.current?.abort(), [])
 
-  return { plan, weather, start, loadInterval, cancel }
+  return { plan, weather, assessment, risks, start, loadInterval, cancel }
 }

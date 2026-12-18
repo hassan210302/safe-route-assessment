@@ -38,6 +38,11 @@ export function formatSpeed(mph: number): string {
   return `${Math.round(mph)} mph`
 }
 
+/** Rain or snow in inches per hour as a bare number, for table columns that name the unit. */
+export function formatInches(inchesPerHour: number): string {
+  return inchesPerHour < 0.005 ? '0' : inchesPerHour.toFixed(2)
+}
+
 /** Rain or snow in inches per hour. Amounts too small to matter read as "None". */
 export function formatPrecipitation(inchesPerHour: number): string {
   return inchesPerHour < 0.005 ? 'None' : `${inchesPerHour.toFixed(2)} in/hr`

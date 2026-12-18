@@ -1,3 +1,5 @@
+import type { RiskLevel } from './risk'
+
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000'
 
 export interface Coordinate {
@@ -53,6 +55,52 @@ export type WeatherMessage =
   /** Checkpoints that must wait for the forecast service's limit. Ask again after the delay. */
   | { deferred: number[]; retry_after: number }
 
+/** [miles from the start, wind mph, rain in/hr, snow in/hr], or [miles, null] without weather. */
+export type AssessmentCheckpoint =
+  | [miles: number, wind: number, rain: number, snow: number]
+  | [miles: number, missing: null]
+
+export interface AssessmentRequest {
+  load_weight_lb: number
+  routes: { duration_minutes: number; checkpoints: AssessmentCheckpoint[] }[]
+}
+
+export type CheckpointRisk = [
+  overall: RiskLevel,
+  wind: RiskLevel,
+  rain: RiskLevel,
+  snow: RiskLevel,
+  raisedByLoad: boolean,
+]
+
+/** The rules routes are compared by, in the order they are applied. */
+export type RankingRule =
+  | 'no_travel'
+  | 'severe_miles'
+  | 'high_miles'
+  | 'average_risk'
+  | 'travel_time'
+
+export interface RouteAssessment {
+  /** One entry per checkpoint sent. Null where the weather was missing. */
+  checkpoints: (CheckpointRisk | null)[]
+  /** Miles at each risk level, indexed by level. Null when no weather was known. */
+  miles_by_risk: number[] | null
+  average_risk: number | null
+  unknown_miles: number
+  /** 1 is the best route. */
+  rank: number | null
+  /** The rule on which this route loses to the recommended one. */
+  behind_on: RankingRule | null
+}
+
+export interface TripAssessment {
+  /** Position of the recommended route, or null when none can be recommended. */
+  recommended: number | null
+  routes: RouteAssessment[]
+  elapsed_ms: number
+}
+
 /** An error whose message can be shown to the user. */
 export class ApiError extends Error {}
 
@@ -89,6 +137,14 @@ export async function searchPlaces(query: string, signal: AbortSignal): Promise<
 export async function fetchRoutes(trip: RouteRequest, signal: AbortSignal): Promise<RoutePlan> {
   const response = await postJson('/routes/', trip, signal)
   return response.json() as Promise<RoutePlan>
+}
+
+export async function fetchAssessment(
+  body: AssessmentRequest,
+  signal: AbortSignal,
+): Promise<TripAssessment> {
+  const response = await postJson('/recommendation/', body, signal)
+  return response.json() as Promise<TripAssessment>
 }
 
 /** Calls `onMessage` for each batch of results as the server streams them. */
