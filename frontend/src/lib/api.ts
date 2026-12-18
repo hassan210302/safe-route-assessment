@@ -101,6 +101,24 @@ export interface TripAssessment {
   elapsed_ms: number
 }
 
+export interface CorridorRequest {
+  /** ISO 8601 */
+  departure_time: string
+  load_weight_lb: number
+  /** Each route as [longitude, latitude] pairs. */
+  routes: [number, number][][]
+}
+
+/** Risk levels on a regular grid around the routes, for each hour after departure. */
+export interface Corridor {
+  /** Cell centres: row 0 is the southern edge, column 0 the western edge. */
+  grid: { south: number; west: number; step: number; rows: number; cols: number }
+  /** ISO 8601 time of hour 0. */
+  start: string
+  /** [row, column, one character per hour: the risk level 0-4, or "-" if unknown]. */
+  cells: [row: number, col: number, levels: string][]
+}
+
 /** An error whose message can be shown to the user. */
 export class ApiError extends Error {}
 
@@ -145,6 +163,15 @@ export async function fetchAssessment(
 ): Promise<TripAssessment> {
   const response = await postJson('/recommendation/', body, signal)
   return response.json() as Promise<TripAssessment>
+}
+
+/** Resolves to the seconds to wait when the forecast limit is busy with checkpoint weather. */
+export async function fetchCorridor(
+  body: CorridorRequest,
+  signal: AbortSignal,
+): Promise<Corridor | { retry_after: number }> {
+  const response = await postJson('/weather/corridor/', body, signal)
+  return response.json() as Promise<Corridor | { retry_after: number }>
 }
 
 /** Calls `onMessage` for each batch of results as the server streams them. */
