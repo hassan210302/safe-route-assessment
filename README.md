@@ -10,6 +10,8 @@ corridor, load weight, and travel time.
 - [How checkpoint weather works](#how-checkpoint-weather-works)
 - [How recommendation works](#how-recommendation-works)
 - [Risk rules](#risk-rules)
+- [Design decisions](#design-decisions)
+- [Performance](#performance)
 - [Architecture](#architecture)
   - [Backend modules](#backend-modules-backend)
   - [Frontend modules](#frontend-modules-frontend)
@@ -148,6 +150,51 @@ Where the brief's ranges share an edge (0.25 in/hr of rain is in both Moderate
 and High), the higher risk is used. Wind between two listed ranges (34.5 mph)
 belongs to the lower one, so Moderate runs up to, but not including, 35 mph.
 Steady wind speed is used; gusts are shown but not scored.
+
+## Design decisions
+
+The brief leaves several things open. Each choice below is deliberate, and
+this is the reasoning.
+
+| Question | Decision | Why |
+|---|---|---|
+| Which routing API? | TomTom Routing v1 | The only free option tested that offers real truck routing (weight limits, truck speeds) and several alternatives on long trips. OpenRouteService caps alternatives at 100 km; OSRM's public server is car-only. |
+| How to get 3 distinct routes? | Ask for the fastest route with alternatives and the shortest route in parallel. If two overlap by more than 70%, add routes through a point on each side of the direct line, dropping any more than 1.4× slower than the fastest. | TomTom alone sometimes returns two near-identical routes. |
+| Which weather API? | Open-Meteo | No key, hourly forecast for any coordinate, wind in mph and rain/snow in inches per hour, which are the units of the risk table. |
+| Arrival time at a checkpoint? | TomTom's own distance and travel-time data along the route, interpolated to a point every 5 miles | No second routing call, and 10, 25 and 50 are all multiples of 5. |
+| Weather "at arrival time"? | Wind speed interpolated between the two hours around the arrival; rain and snow from the hour the truck is in | Wind is a snapshot on the hour; rain and snow are hourly totals, so they already are "inches per hour". |
+| Wind or gusts? | Steady wind speed is scored; gusts are shown | The brief's table says "wind". |
+| Ranges that share an edge (rain 0.25 is in two columns) | The higher risk | It is a safety tool. |
+| How to rank? | Strict order, never a weighted score | The brief gives an order, and a score could let a fast route hide Severe miles. Every pick can be explained in one sentence. |
+| No Travel in the ranking? | A route with a No Travel stretch is never recommended | The truck would have to drive that stretch to finish the trip. |
+| Missing weather | Counted as "not scored" miles, never as safe | A gap in the data must not look like good weather. |
+| The forecast limit (600 locations a minute) | Load in waves, widest spacing first, and say so on the page | Mixing a second weather source was rejected: two sources give slightly different numbers, so a route could look riskier only because of where its data came from. |
+| Empty truck weight | Assumed 35,000 lb (tractor and empty 53 ft trailer) | TomTom needs the total weight; the form asks only for the load. |
+
+Known limits: arrival times are driving time only (no rest stops), and TomTom
+drives the truck at the posted limit, which is optimistic on 75 mph roads.
+Wider checkpoint spacing can step over a short storm, so 10 miles is the most
+accurate setting.
+
+## Performance
+
+"Load only what is needed, when it is needed."
+
+| Technique | Where | Effect |
+|---|---|---|
+| Lazy-loaded 3D scene | `features/landing/HighwayBackdrop.tsx` | The first page needs 76 KB of JavaScript (gzip); the 256 KB scene loads separately. |
+| Instanced drawing, animation outside React | `features/landing/` | 900 trees in one draw call, no React re-render per frame; 60 fps measured. |
+| Parallel route requests | `routing/services.py` | Fastest-with-alternatives and shortest are requested at the same time. |
+| Only the forecast hours needed | `weather/batching.py` | A checkpoint asks for 2 hours, not the whole forecast. |
+| Shared grid cells | `weather/grid.py` | Where routes overlap, a place is fetched once. |
+| Parallel batches, streamed results | `weather/services.py`, `weather/views.py` | 357 checkpoints in about 0.6 s; the page fills in as each batch lands. |
+| Cache per cell and hour | `weather/services.py` | A repeat request takes about 0.01 s. |
+| Shared forecast budget and waves | `weather/quota.py`, `features/routes/useTripPlan.ts` | Trips larger than the free limit still finish, with no failed checkpoints. |
+| Widest spacing first | `features/weather/checkpoints.ts` | The first wave already covers every route end to end. |
+| Reuse across spacings | `features/weather/checkpoints.ts` | Switching to a wider spacing is instant; a narrower one loads only the new checkpoints. |
+| Debounced, cancellable place search | `features/place-search/` | No request per keystroke, and stale answers are dropped. |
+| Checkpoint tables built on demand | `features/weather/RouteWeather.tsx` | Up to 290 rows per route are not rendered until opened. |
+| Risk scoring is pure and fast | `risk/`, `recommendation/` | 870 checkpoints scored and ranked in about 1 ms, so it reruns after every wave. |
 
 ## Architecture
 
