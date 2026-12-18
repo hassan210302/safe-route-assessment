@@ -163,7 +163,7 @@ class StreamWeatherTests(SimpleTestCase):
         budget = LocationBudget(limit=2, window_seconds=60, clock=lambda: now[0])
         checkpoints = [Checkpoint(lat, 10, NOON) for lat in (10, 20, 30)]
 
-        with patch("weather.services._budget", budget):
+        with patch("weather.quota.forecast_budget", budget):
             first = self.stream(checkpoints)
             now[0] = 60
             second = self.stream(checkpoints[2:])

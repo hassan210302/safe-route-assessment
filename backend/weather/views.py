@@ -4,9 +4,16 @@ from collections.abc import Iterator
 
 from django.http import StreamingHttpResponse
 from rest_framework.request import Request
+from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from weather.serializers import WeatherRequestSerializer
+from weather.corridor import CorridorDeferredError, corridor_risk
+from weather.open_meteo import WeatherError
+from weather.serializers import (
+    CorridorRequestSerializer,
+    WeatherRequestSerializer,
+    serialize_corridor,
+)
 from weather.services import Checkpoint, Update, stream_weather
 
 
@@ -27,6 +34,27 @@ class CheckpointWeatherView(APIView):
         params.is_valid(raise_exception=True)
         lines = _encode(params.validated_data["checkpoints"])
         return StreamingHttpResponse(lines, content_type="application/x-ndjson")
+
+
+class CorridorRiskView(APIView):
+    """Risk levels over the trip corridor for the 48 hours after departure.
+
+    Answers 202 with {"retry_after": seconds} when the forecast limit is needed for
+    checkpoint weather first.
+    """
+
+    throttle_scope = "corridor"
+
+    def post(self, request: Request) -> Response:
+        params = CorridorRequestSerializer(data=request.data)
+        params.is_valid(raise_exception=True)
+        try:
+            corridor = corridor_risk(**params.validated_data)
+        except CorridorDeferredError as error:
+            return Response({"retry_after": math.ceil(error.retry_after)}, status=202)
+        except WeatherError as error:
+            return Response({"detail": str(error)}, status=502)
+        return Response(serialize_corridor(corridor))
 
 
 def _encode(checkpoints: list[Checkpoint]) -> Iterator[str]:

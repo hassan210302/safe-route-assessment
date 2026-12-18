@@ -40,17 +40,19 @@ function Sun({ travelledRef }: { travelledRef: RefObject<number> }) {
 interface HighwaySceneProps {
   skipped: boolean
   still: boolean
+  /** Stops drawing while something else covers the scene. */
+  paused: boolean
   onReveal: () => void
 }
 
-export default function HighwayScene({ skipped, still, onReveal }: HighwaySceneProps) {
+export default function HighwayScene({ skipped, still, paused, onReveal }: HighwaySceneProps) {
   const travelledRef = useRef(0)
 
   return (
     <Canvas
       shadows="percentage"
       dpr={[1, 1.75]}
-      frameloop={still ? 'demand' : 'always'}
+      frameloop={paused ? 'never' : still ? 'demand' : 'always'}
       camera={{ fov: 36, near: 1, far: 420 }}
     >
       <Sky />

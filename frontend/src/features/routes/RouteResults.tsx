@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { RouteOption } from '../../lib/api'
 import { formatDuration, formatMiles } from '../../lib/format'
+import { useUiStore } from '../../lib/uiStore'
 import { RouteRisk } from '../recommendation/RouteRisk'
 import type { Trip } from '../trip-form/TripForm'
 import { checkpointsFor, INTERVALS_MILES, type IntervalMiles } from '../weather/checkpoints'
@@ -29,8 +30,11 @@ export function RouteResults({
   onIntervalChange,
 }: RouteResultsProps) {
   const [expandedRoute, setExpandedRoute] = useState<number | null>(null)
+  const chosenRoute = useUiStore((state) => state.selectedRoute)
+  const selectRoute = useUiStore((state) => state.selectRoute)
   const checkpointsByRoute = useMemo(
-    () => routes.map((route, index) => checkpointsFor(route, index, trip.departure, weather.interval)),
+    () =>
+      routes.map((route, index) => checkpointsFor(route, index, trip.departure, weather.interval)),
     [routes, trip.departure, weather.interval],
   )
 
@@ -39,6 +43,7 @@ export function RouteResults({
   const result = assessment.status === 'ready' ? assessment.result : null
   const recommended = result?.recommended ?? null
   const isFinal = loaded === allCheckpoints.length
+  const selectedRoute = chosenRoute ?? recommended ?? 0
 
   return (
     <>
@@ -67,8 +72,8 @@ export function RouteResults({
       {weather.waiting > 0 && (
         <p className="routes-page__warning" role="status">
           Still checking {weather.waiting} checkpoints. The free weather service allows 600 places a
-          minute, so the rest load by themselves in about a minute. The results so far already
-          cover each route from start to end.
+          minute, so the rest load by themselves in about a minute. The results so far already cover
+          each route from start to end.
         </p>
       )}
 
@@ -96,10 +101,23 @@ export function RouteResults({
           return (
             <li key={`${route.distance_miles}-${route.duration_minutes}`}>
               <div>
-                <h2>Route {index + 1}</h2>
+                <h2>
+                  <button
+                    type="button"
+                    className="route-list__select"
+                    aria-pressed={selectedRoute === index}
+                    onClick={() => selectRoute(index)}
+                  >
+                    Route {index + 1}
+                    <span>{selectedRoute === index ? 'Shown on map' : 'Show on map'}</span>
+                  </button>
+                </h2>
                 <ul aria-label="Main roads">
                   {route.main_roads.map((road) => (
-                    <li key={road} className={road.startsWith('I-') ? 'road road--interstate' : 'road'}>
+                    <li
+                      key={road}
+                      className={road.startsWith('I-') ? 'road road--interstate' : 'road'}
+                    >
                       {road}
                     </li>
                   ))}

@@ -28,3 +28,6 @@ export const RISK_LEVELS: readonly RiskLevel[] = [0, 1, 2, 3, 4]
 export function levelOfAverage(averageRisk: number): RiskLevel {
   return Math.min(Math.floor(averageRisk), NO_TRAVEL) as RiskLevel
 }
+
+/** Colour for road and checkpoints whose weather is not known yet. */
+export const UNSCORED_COLOR = '#7c8a90'

@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 
 from django.core.cache import cache
 
+from weather import quota
 from weather.batching import hour_runs, pack_runs
 from weather.grid import HOUR, Cell, bracketing_hours
 from weather.open_meteo import (
@@ -16,13 +17,10 @@ from weather.open_meteo import (
     WeatherError,
     fetch_batch,
 )
-from weather.quota import LocationBudget
 
 # Forecast models refresh about once an hour.
 CACHE_SECONDS = 30 * 60
 MAX_PARALLEL_REQUESTS = 12
-# Open-Meteo allows 600 locations a minute. The margin covers clock differences.
-_budget = LocationBudget(limit=550, window_seconds=60)
 RATE_LIMITED_WAIT_SECONDS = 60
 
 
@@ -77,7 +75,7 @@ def stream_weather(checkpoints: Sequence[Checkpoint]) -> Iterator[Update]:
     for index in sorted(pending):
         priority.setdefault(needs[index][0][0], index)
     runs = sorted(hour_runs(all_keys - forecast.keys()), key=lambda run: priority[run[0]])
-    batches = pack_runs(runs[: _budget.take(len(runs))])
+    batches = pack_runs(runs[: quota.forecast_budget.take(len(runs))])
     rate_limited = False
 
     with ThreadPoolExecutor(max_workers=MAX_PARALLEL_REQUESTS) as executor:
@@ -103,7 +101,11 @@ def stream_weather(checkpoints: Sequence[Checkpoint]) -> Iterator[Update]:
                 yield Update(ready)
 
     if pending:
-        wait = RATE_LIMITED_WAIT_SECONDS if rate_limited else _budget.seconds_until_free()
+        wait = (
+            RATE_LIMITED_WAIT_SECONDS
+            if rate_limited
+            else quota.forecast_budget.seconds_until_free()
+        )
         yield Update(dict.fromkeys(pending), retry_after=max(wait, 1))
 
 

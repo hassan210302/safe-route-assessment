@@ -71,6 +71,7 @@ REST_FRAMEWORK = {
         "places": "60/min",
         "routes": "10/min",
         "weather": "30/min",
+        "corridor": "20/min",
         "recommendation": "60/min",
     },
 }

@@ -1,0 +1,152 @@
+.route-map {
+  position: fixed;
+  inset: 0;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 500ms,
+    visibility 0s 500ms;
+}
+
+.route-map--visible {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 500ms;
+}
+
+.route-map__canvas {
+  position: absolute;
+  inset: 0;
+}
+
+.route-map__dock {
+  position: absolute;
+  right: 12px;
+  bottom: 34px;
+  display: grid;
+  justify-items: end;
+  gap: 8px;
+  width: min(520px, calc(100% - 24px));
+  z-index: 2;
+}
+
+/* A checkpoint card must stay readable where it overlaps the slider. */
+.route-map .maplibregl-popup {
+  z-index: 3;
+}
+
+.route-map__dock > .forecast-slider {
+  justify-self: stretch;
+}
+
+.route-map__legend {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 6px;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgb(20 34 36 / 0.25);
+  list-style: none;
+}
+
+.route-map__unscored {
+  white-space: nowrap;
+  padding: 2px 8px;
+  border-radius: 4px;
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.map-truck {
+  z-index: 2;
+  width: 22px;
+  height: 22px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow:
+    0 0 0 3px var(--sign-yellow),
+    0 2px 6px rgb(20 34 36 / 0.5);
+}
+
+.map-place {
+  padding: 4px 9px 2px;
+  border-radius: 6px;
+  background: var(--sign-green);
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.875rem;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgb(20 34 36 / 0.3);
+}
+
+.map-place--destination {
+  background: var(--ink);
+}
+
+.map-route-label {
+  padding: 3px 8px 1px;
+  border: 0;
+  border-radius: 6px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  box-shadow: 0 1px 5px rgb(20 34 36 / 0.35);
+  cursor: pointer;
+}
+
+.map-route-label[aria-pressed='true'] {
+  background: var(--ink);
+  color: #fff;
+}
+
+.checkpoint-popup {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  font-family: 'Overpass Variable', sans-serif;
+  font-size: 0.875rem;
+  color: var(--ink);
+}
+
+.checkpoint-popup p {
+  margin: 0;
+}
+
+.checkpoint-popup dl {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 2px 14px;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.checkpoint-popup dd {
+  margin: 0;
+  font-weight: 700;
+  text-align: right;
+}
+
+@media (max-width: 899px) {
+  .route-map {
+    inset: 0 0 auto;
+    height: 46dvh;
+  }
+
+  .route-map__dock {
+    bottom: 8px;
+    right: 8px;
+    width: calc(100% - 16px);
+  }
+
+  .route-map__legend {
+    display: none;
+  }
+}

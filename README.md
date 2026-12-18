@@ -170,11 +170,19 @@ this is the reasoning.
 | Missing weather | Counted as "not scored" miles, never as safe | A gap in the data must not look like good weather. |
 | The forecast limit (600 locations a minute) | Load in waves, widest spacing first, and say so on the page | Mixing a second weather source was rejected: two sources give slightly different numbers, so a route could look riskier only because of where its data came from. |
 | Empty truck weight | Assumed 35,000 lb (tractor and empty 53 ft trailer) | TomTom needs the total weight; the form asks only for the load. |
+| Which map? | MapLibre GL JS with OpenFreeMap tiles | Open source, no key and no usage bill. It draws on the GPU, so three long routes and hundreds of checkpoints stay smooth. |
+| How to show risk on the map? | The route line itself is coloured by risk, stretch by stretch, with a dot per checkpoint | The driver sees where on the road the problem is. Each stretch is the same one the ranking counts, so map and numbers agree. |
+| What does the heatmap show? | Risk level (the legend's five colours), not raw wind or rain | One picture for wind, rain, snow and the load rules together. It uses the same risk engine as the routes. |
+| Heatmap area and detail | A grid over the land within about 25 miles of any route, at most 150 cells; the cell size grows with the trip | Each cell costs one forecast location. 150 keeps the heatmap inside the free limit next to the checkpoint weather. |
+| Slider hour 0 | The departure hour, then 48 hours on | The driver cares about the weather during the trip, not at the moment of planning. A marker shows where the truck is at that hour. |
+| Heatmap and checkpoints share one forecast limit | The heatmap loads after checkpoint weather and always leaves 200 locations free | The recommendation depends on checkpoints; the heatmap is the optional part and can wait. |
 
 Known limits: arrival times are driving time only (no rest stops), and TomTom
 drives the truck at the posted limit, which is optimistic on 75 mph roads.
 Wider checkpoint spacing can step over a short storm, so 10 miles is the most
-accurate setting.
+accurate setting. The heatmap grid is coarse on long trips (about 40 miles a
+cell coast to coast), so it shows the weather pattern, not single roads; the
+checkpoints stay the exact answer.
 
 ## Performance
 
@@ -195,6 +203,13 @@ accurate setting.
 | Debounced, cancellable place search | `features/place-search/` | No request per keystroke, and stale answers are dropped. |
 | Checkpoint tables built on demand | `features/weather/RouteWeather.tsx` | Up to 290 rows per route are not rendered until opened. |
 | Risk scoring is pure and fast | `risk/`, `recommendation/` | 870 checkpoints scored and ranked in about 1 ms, so it reruns after every wave. |
+| Map loaded on demand and early | `App.tsx`, `features/route-map/RouteMap.tsx` | The map code (309 KB gzip) is not in the first page. It downloads and starts while the routes are being found, so it is ready when they arrive. |
+| Map created once | `features/route-map/RouteMap.tsx` | New routes, weather or selection only change data and paint values; the map is never rebuilt. |
+| Few layers instead of many markers | `features/route-map/mapLayers.ts` | All checkpoints are one data source drawn by the GPU. Wider spacings show first; 25 and 10 mile dots appear as you zoom in. |
+| 3D scene paused behind the map | `features/landing/HighwayScene.tsx` | Only one WebGL scene draws at a time. |
+| One request for all 49 heatmap hours | `weather/corridor.py` | Moving the slider never calls the server. About 0.7 s cold and 0.01 s cached; the answer is 3 to 7 KB. |
+| Heatmap is one small image | `features/weather-heatmap/raster.ts`, `heatmapLayer.ts` | Blend weights are worked out once per trip. Each slider step repaints the image and hands it to the map in the same frame: steady 16.7 ms frames measured while dragging. |
+| Slider outside React's render path | `lib/uiStore.ts`, `features/weather-heatmap/` | The map subscribes to the hour directly. Dragging re-renders the slider only, not the map or the route list. |
 
 ## Architecture
 
@@ -211,7 +226,7 @@ Assesment2/
 | `config/` | Django project settings, root URLconf, WSGI/ASGI entry points |
 | `trips/` | Accepts and validates a trip request (origin, destination, departure time, load weight) |
 | `routing/` | Talks to TomTom: place suggestions, the 3 candidate truck routes, and a milestone every 5 miles with its arrival time |
-| `weather/` | Fetches the Open-Meteo forecast for each checkpoint at its arrival time: grid cells, parallel batches, cache, streamed results |
+| `weather/` | Fetches the Open-Meteo forecast for each checkpoint at its arrival time: grid cells, parallel batches, cache, streamed results. `corridor.py` builds the heatmap's hourly risk grid |
 | `risk/` | Pure logic: wind/rain/snow + load weight → risk classification. No network calls, no database — isolated so it's trivially unit-testable |
 | `recommendation/` | Scores every checkpoint with `risk/`, totals each route's miles per risk level, and ranks the routes in the priority order above |
 
@@ -224,16 +239,16 @@ Assesment2/
 | `features/place-search/` | Address box with live suggestions |
 | `features/routes/` | Lists the route options with time, distance and main roads; loads routes, then weather |
 | `features/weather/` | Picks the checkpoints for the chosen spacing and shows their weather as it loads |
-| `features/route-map/` | Renders the map: route polylines, checkpoint markers colored by risk, ETAs |
-| `features/weather-heatmap/` | Renders the corridor weather heatmap with the 0–48h forecast slider |
+| `features/route-map/` | The map: route lines coloured by risk, checkpoint dots with a weather and ETA card, route selection |
+| `features/weather-heatmap/` | The corridor risk heatmap, the 0–48 hour slider with play, and the truck position marker |
 | `features/recommendation/` | Shows each route's miles per risk level, the recommended route and why the others were not chosen |
-| `lib/` | API client, formatting, and the single risk level → colour/label table (`risk.ts`) |
+| `lib/` | API client, formatting, the single risk level → colour/label table (`risk.ts`), and the small UI store (selected route, slider hour) |
 | `components/` | Shared, presentational UI primitives |
 
 ## Tech stack
 
 - **Backend:** Django, Django REST Framework, Python
-- **Frontend:** React + TypeScript (Vite), Three.js for the landing scene, a map library (Leaflet/Mapbox GL)
+- **Frontend:** React + TypeScript (Vite), Three.js for the landing scene, MapLibre GL JS with OpenFreeMap tiles for the map, Zustand for shared UI state
 - **External APIs:** TomTom Routing and Search (routes, place suggestions),
   Open-Meteo (forecast, no key needed)
 
@@ -296,6 +311,10 @@ values locally; the hosted deployment sets these as platform secrets.
 - `weather/` and `routing/` tests cover milestone spacing and timing, batch
   planning, the reading at an arrival time, caching and the streamed API. They
   use fake API responses, so they run offline.
+- `weather/test_corridor.py` covers the heatmap grid (size cap, only cells near
+  a route), the checkpoint reserve, and that a rate limit never returns a
+  half-filled grid. Frontend tests cover the heatmap image, the truck position
+  and the route line colouring.
 - Run backend tests: `python manage.py test`
 - Run frontend tests: `npm test`
 - Lint: `ruff check .` (backend), `npm run lint` (frontend)
