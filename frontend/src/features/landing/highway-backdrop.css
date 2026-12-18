@@ -1,7 +1,18 @@
 .highway-backdrop {
   position: fixed;
   inset: 0;
-  background: #bfd0d6;
+  /* The grass seen from above in the opening shot, so the page does not flash while the scene loads. */
+  background: #94a871;
+}
+
+.highway-backdrop canvas {
+  animation: scene-in 500ms ease-out both;
+}
+
+@keyframes scene-in {
+  from {
+    opacity: 0;
+  }
 }
 
 /* Places a page's panel beside the truck, or below it on narrow screens. */
