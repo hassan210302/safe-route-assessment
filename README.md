@@ -7,6 +7,7 @@ corridor, load weight, and travel time.
 ## Table of contents
 
 - [Overview](#overview)
+- [How checkpoint weather works](#how-checkpoint-weather-works)
 - [How recommendation works](#how-recommendation-works)
 - [Risk rules](#risk-rules)
 - [Architecture](#architecture)
@@ -34,6 +35,58 @@ corridor, load weight, and travel time.
 5. Displays all routes, checkpoints, ETAs, and risk levels on a map.
 6. Displays a weather heatmap along the trip corridor with a 0–48 hour forecast
    slider.
+
+## How checkpoint weather works
+
+The weather that matters is the weather when the truck gets there, so every
+checkpoint is looked up at its own arrival time.
+
+1. **Arrival times come with the route.** The routing request includes the
+   departure time and the truck's total weight (load plus an assumed 35,000 lb
+   empty truck). TomTom returns distance and travel time along the road, and
+   `routing/progress.py` turns that into a milestone every 5 miles: position,
+   miles from the start and minutes after departure. 10, 25 and 50 are all
+   multiples of 5, so the page can switch spacing without asking for routes
+   again.
+2. **Nearby checkpoints share a forecast.** Each checkpoint is snapped to a
+   0.05° grid cell (about 3.5 miles). Where the three routes overlap, their
+   checkpoints fall in the same cells and are fetched once.
+3. **Only the hours needed are requested.** A checkpoint needs the two forecast
+   hours around its arrival time, not the whole forecast. `weather/batching.py`
+   sorts the needed (cell, hour) pairs by time and packs them into batches of
+   up to 40 cells and 6 hours.
+4. **Batches run in parallel and stream back.** `weather/services.py` fetches
+   the batches from Open-Meteo on a thread pool. `POST /api/weather/` streams
+   one JSON line per finished batch, so the page fills in checkpoint by
+   checkpoint. Every (cell, hour) is cached for 30 minutes, and cached results
+   are sent first.
+5. **The reading at the arrival time.** Wind speed is interpolated between the
+   two hours. Gusts, rain (rain plus showers) and snowfall are hourly totals,
+   so the hour the truck is in is used directly as inches per hour.
+
+Measured on real trips: weather for three Denver–Chicago routes at 10-mile
+spacing (357 checkpoints) arrives in about 0.6 seconds, and in about 0.01
+seconds from cache.
+
+**Staying inside the free limit.** Open-Meteo allows 600 locations a minute.
+Three coast-to-coast routes at 10-mile spacing need about 870, so:
+
+- `weather/quota.py` keeps one shared count of locations used in the last
+  minute. A request gets what is left; the rest of its checkpoints are sent
+  back as "deferred" with the number of seconds to wait.
+- The page asks for checkpoints widest spacing first (50-mile marks, then 25,
+  then 10). The first wave therefore covers every route from start to end, and
+  the next wave only adds detail. The page shows what it has, says how many
+  checkpoints are still being checked, and loads the rest by itself.
+- A long trip starts at a wider spacing (25 miles above 600 miles, 50 miles
+  above 1,500 miles), so the first view is complete at once. The driver can
+  switch to any spacing; readings already loaded are reused.
+
+Measured: Los Angeles–New York at 10-mile spacing shows about 550 checkpoints
+within 2 seconds and the remaining ones about a minute later, with no failures.
+
+If no road can carry the truck's weight, the app returns routes that ignore
+weight limits and says so on the page.
 
 ## How recommendation works
 
@@ -80,8 +133,8 @@ Assesment2/
 |---|---|
 | `config/` | Django project settings, root URLconf, WSGI/ASGI entry points |
 | `trips/` | Accepts and validates a trip request (origin, destination, departure time, load weight) |
-| `routing/` | Talks to the routing API; generates the 3 candidate routes and their geometry/distance/duration |
-| `weather/` | Places checkpoints every 10/25/50 miles along a route, computes each checkpoint's ETA, and fetches the forecast for that place/time |
+| `routing/` | Talks to TomTom: place suggestions, the 3 candidate truck routes, and a milestone every 5 miles with its arrival time |
+| `weather/` | Fetches the Open-Meteo forecast for each checkpoint at its arrival time: grid cells, parallel batches, cache, streamed results |
 | `risk/` | Pure logic: wind/rain/snow + load weight → risk classification. No network calls, no database — isolated so it's trivially unit-testable |
 | `recommendation/` | Scores and ranks the 3 routes using `risk/` output and travel time, per the priority order above |
 
@@ -92,7 +145,8 @@ Assesment2/
 | `features/landing/` | Opening 3D highway scene that introduces the trip form |
 | `features/trip-form/` | Collects the trip details |
 | `features/place-search/` | Address box with live suggestions |
-| `features/routes/` | Lists the route options with time, distance and main roads |
+| `features/routes/` | Lists the route options with time, distance and main roads; loads routes, then weather |
+| `features/weather/` | Picks the checkpoints for the chosen spacing and shows their weather as it loads |
 | `features/route-map/` | Renders the map: route polylines, checkpoint markers colored by risk, ETAs |
 | `features/weather-heatmap/` | Renders the corridor weather heatmap with the 0–48h forecast slider |
 | `features/recommendation/` | Shows the recommended route, the reasoning breakdown, and a comparison of all 3 routes |
@@ -103,8 +157,8 @@ Assesment2/
 
 - **Backend:** Django, Django REST Framework, Python
 - **Frontend:** React + TypeScript (Vite), Three.js for the landing scene, a map library (Leaflet/Mapbox GL)
-- **External APIs:** routing, geocoding, and weather providers (see
-  [Environment variables](#environment-variables))
+- **External APIs:** TomTom Routing and Search (routes, place suggestions),
+  Open-Meteo (forecast, no key needed)
 
 ## Getting started
 
@@ -159,7 +213,11 @@ values locally; the hosted deployment sets these as platform secrets.
 
 - `risk/` and `recommendation/` are pure functions and are unit tested
   exhaustively, including every threshold boundary and load-rule override.
+- `weather/` and `routing/` tests cover milestone spacing and timing, batch
+  planning, the reading at an arrival time, caching and the streamed API. They
+  use fake API responses, so they run offline.
 - Run backend tests: `python manage.py test`
+- Run frontend tests: `npm test`
 - Lint: `ruff check .` (backend), `npm run lint` (frontend)
 
 ## Deployment
