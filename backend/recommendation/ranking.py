@@ -58,8 +58,24 @@ def _priority(route: RouteSummary) -> tuple[float, ...]:
     )
 
 
+# The rule behind each position of the sort key, in the order the rules are applied.
+RULES = ("no_travel", "no_travel", "severe_miles", "high_miles", "average_risk", "travel_time")
+
+
+def _sort_key(route: RouteSummary) -> tuple[float, ...]:
+    return (not route.is_travelable, *_priority(route))
+
+
 def rank_routes(routes: Sequence[RouteSummary]) -> list[RouteSummary]:
-    return sorted(routes, key=lambda route: (not route.is_travelable, *_priority(route)))
+    return sorted(routes, key=_sort_key)
+
+
+def deciding_rule(better: RouteSummary, worse: RouteSummary) -> str | None:
+    """The first rule on which `worse` loses to `better`, or None when they tie."""
+    for rule, ours, theirs in zip(RULES, _sort_key(better), _sort_key(worse), strict=True):
+        if ours != theirs:
+            return rule
+    return None
 
 
 def recommend_route(routes: Sequence[RouteSummary]) -> RouteSummary | None:
