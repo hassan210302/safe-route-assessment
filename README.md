@@ -98,14 +98,20 @@ by the one above it):
 3. Lowest average risk score
 4. Shortest travel time
 
+A route with any **No Travel** stretch is never recommended, however short that
+stretch is. If all three routes have one, the app recommends none of them.
+
+Average risk scores Low as 0 up to No Travel as 4, weighted by the miles each
+checkpoint represents.
+
 The recommendation response includes the breakdown behind the pick (miles per
 risk tier, average risk, ETA) rather than just a final answer, so the choice is
 traceable back to these rules.
 
 ## Risk rules
 
-Each checkpoint is classified per condition, then the **worst** of
-wind/rain/snow is taken as the base risk:
+Each checkpoint is classified per condition, and its overall risk is the
+**worst** of wind, rain and snow:
 
 | Condition | Low | Moderate | High | Severe | No Travel |
 |---|---|---|---|---|---|
@@ -113,7 +119,10 @@ wind/rain/snow is taken as the base risk:
 | Rain | < 0.10 in/hr | 0.10–0.25 in/hr | 0.25–0.50 in/hr | 0.50–1.00 in/hr | > 1.00 in/hr |
 | Snow | < 0.5 in/hr | 0.5–1.0 in/hr | 1.0–2.0 in/hr | 2.0–3.0 in/hr | > 3.0 in/hr |
 
-The base risk is then overridden by load-weight rules:
+Where two ranges share a boundary, the higher risk applies: rain of exactly
+0.25 in/hr is High.
+
+Load weight then raises the wind risk:
 
 - Wind ≥ 55 mph → **No Travel**, for any load.
 - Wind 45–54 mph **and** load > 30,000 lb → **No Travel**.
