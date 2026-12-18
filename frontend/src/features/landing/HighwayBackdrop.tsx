@@ -8,6 +8,8 @@ const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)
 
 interface HighwayBackdropProps {
   skipped: boolean
+  /** True while the map covers the scene, so it stops using the graphics card. */
+  paused: boolean
   /** Called once the camera has come down far enough to show content beside the truck. */
   onReveal: () => void
 }
@@ -23,12 +25,20 @@ function SceneLoading() {
 }
 
 /** The moving highway scene, kept mounted behind every page so the truck never restarts. */
-export function HighwayBackdrop({ skipped, onReveal }: HighwayBackdropProps) {
+export function HighwayBackdrop({ skipped, paused, onReveal }: HighwayBackdropProps) {
   return (
-    <div className="highway-backdrop" aria-hidden="true">
+    <div
+      className={paused ? 'highway-backdrop highway-backdrop--paused' : 'highway-backdrop'}
+      aria-hidden="true"
+    >
       <SceneBoundary onError={onReveal}>
         <Suspense fallback={<SceneLoading />}>
-          <HighwayScene skipped={skipped} still={prefersReducedMotion} onReveal={onReveal} />
+          <HighwayScene
+            skipped={skipped}
+            still={prefersReducedMotion}
+            paused={paused}
+            onReveal={onReveal}
+          />
         </Suspense>
       </SceneBoundary>
     </div>

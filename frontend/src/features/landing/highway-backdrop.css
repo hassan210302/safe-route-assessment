@@ -5,6 +5,12 @@
   background: #94a871;
 }
 
+.highway-backdrop--paused {
+  visibility: hidden;
+  /* Stays visible until the map has faded in over it. */
+  transition: visibility 0s 600ms;
+}
+
 .scene-loading {
   position: absolute;
   inset: 0;
@@ -37,7 +43,9 @@
 
 @keyframes road-lines {
   to {
-    background-position: -44px 50%, 0 0;
+    background-position:
+      -44px 50%,
+      0 0;
   }
 }
 
@@ -49,6 +57,9 @@
 
 .highway-backdrop canvas {
   animation: scene-in 500ms ease-out both;
+  cursor: grab;
+  /* Sideways drags turn the camera; up and down still scrolls the page on phones. */
+  touch-action: pan-y;
 }
 
 @keyframes scene-in {
@@ -60,6 +71,8 @@
 /* Places a page's panel beside the truck, or below it on narrow screens. */
 .stage {
   position: relative;
+  /* Above the map, which follows it in the page so that the panel is first in tab order. */
+  z-index: 1;
   min-height: 100dvh;
   display: flex;
   align-items: center;
@@ -84,6 +97,11 @@
     align-items: flex-end;
     justify-content: center;
     padding-top: 34dvh;
+  }
+
+  /* On the routes page the map takes the top of the screen. */
+  .stage--map {
+    padding-top: calc(46dvh + 8px);
   }
 }
 

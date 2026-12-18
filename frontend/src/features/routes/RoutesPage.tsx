@@ -28,7 +28,7 @@ export function RoutesPage({
   onChangeTrip,
 }: RoutesPageProps) {
   return (
-    <main className="stage">
+    <main className="stage stage--map">
       <section className="routes-page">
         <header>
           <h1>
