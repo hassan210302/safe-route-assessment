@@ -104,9 +104,25 @@ stretch is. If all three routes have one, the app recommends none of them.
 Average risk scores Low as 0 up to No Travel as 4, weighted by the miles each
 checkpoint represents.
 
-The recommendation response includes the breakdown behind the pick (miles per
-risk tier, average risk, ETA) rather than just a final answer, so the choice is
-traceable back to these rules.
+`POST /api/recommendation/` receives each checkpoint's weather and the load
+weight. For every route it returns the risk at each checkpoint, the miles at
+each risk level, the average risk, its rank, and the rule on which it loses to
+the recommended route. The page shows that breakdown next to each route, so the
+choice can be traced back to these rules.
+
+Details the brief leaves open, and what this app does:
+
+- **Miles per checkpoint.** A checkpoint stands for the road from halfway to
+  the checkpoint before it to halfway to the one after it, so the stretches add
+  up to the whole route.
+- **Average risk** is weighted by miles (Low = 0 … No Travel = 4).
+- **No Travel.** A route with a No Travel stretch is never recommended. If
+  every route has one, no route is recommended and the page says so.
+- **Missing weather** counts as "not scored" miles, never as safe. No route is
+  recommended until every route has some weather.
+
+Scoring and ranking three coast-to-coast routes (870 checkpoints) takes about
+1 ms, so it runs again whenever more weather arrives.
 
 ## Risk rules
 
@@ -128,6 +144,11 @@ Load weight then raises the wind risk:
 - Wind 45–54 mph **and** load > 30,000 lb → **No Travel**.
 - Wind 35–44 mph **and** load > 40,000 lb → **Severe**.
 
+Where the brief's ranges share an edge (0.25 in/hr of rain is in both Moderate
+and High), the higher risk is used. Wind between two listed ranges (34.5 mph)
+belongs to the lower one, so Moderate runs up to, but not including, 35 mph.
+Steady wind speed is used; gusts are shown but not scored.
+
 ## Architecture
 
 ```
@@ -145,7 +166,7 @@ Assesment2/
 | `routing/` | Talks to TomTom: place suggestions, the 3 candidate truck routes, and a milestone every 5 miles with its arrival time |
 | `weather/` | Fetches the Open-Meteo forecast for each checkpoint at its arrival time: grid cells, parallel batches, cache, streamed results |
 | `risk/` | Pure logic: wind/rain/snow + load weight → risk classification. No network calls, no database — isolated so it's trivially unit-testable |
-| `recommendation/` | Scores and ranks the 3 routes using `risk/` output and travel time, per the priority order above |
+| `recommendation/` | Scores every checkpoint with `risk/`, totals each route's miles per risk level, and ranks the routes in the priority order above |
 
 ### Frontend modules (`frontend/src`)
 
@@ -158,8 +179,8 @@ Assesment2/
 | `features/weather/` | Picks the checkpoints for the chosen spacing and shows their weather as it loads |
 | `features/route-map/` | Renders the map: route polylines, checkpoint markers colored by risk, ETAs |
 | `features/weather-heatmap/` | Renders the corridor weather heatmap with the 0–48h forecast slider |
-| `features/recommendation/` | Shows the recommended route, the reasoning breakdown, and a comparison of all 3 routes |
-| `lib/` | API client, shared formatting (risk → color/label), constants |
+| `features/recommendation/` | Shows each route's miles per risk level, the recommended route and why the others were not chosen |
+| `lib/` | API client, formatting, and the single risk level → colour/label table (`risk.ts`) |
 | `components/` | Shared, presentational UI primitives |
 
 ## Tech stack
@@ -222,6 +243,9 @@ values locally; the hosted deployment sets these as platform secrets.
 
 - `risk/` and `recommendation/` are pure functions and are unit tested
   exhaustively, including every threshold boundary and load-rule override.
+  `risk/test_exhaustive.py` compares the engine with a second, plain reading of
+  the brief on 747 combinations of wind, rain, snow and load around every
+  cutoff, and checks that risk never falls when an input rises.
 - `weather/` and `routing/` tests cover milestone spacing and timing, batch
   planning, the reading at an arrival time, caching and the streamed API. They
   use fake API responses, so they run offline.
