@@ -321,8 +321,27 @@ values locally; the hosted deployment sets these as platform secrets.
 
 ## Deployment
 
-- **Hosted app:** _link to be added_
-- **Repository:** https://github.com/hassan210302/safe-route-assessment (private)
+The app is hosted on Render as one free web service, built from the
+`Dockerfile` in the repo root:
+
+1. The React app is built with an empty API address, so the page calls the API
+   on its own address.
+2. Django serves that build (WhiteNoise) and the API, behind `gunicorn`.
+
+It runs as **one process with threads** on purpose: the forecast cache and the
+shared forecast limit live in memory, so a second process would not see them.
+
+To deploy your own copy: in Render choose **New > Blueprint**, pick this repo
+(`render.yaml` describes the service), and set `TOMTOM_API_KEY` when asked.
+The free plan sleeps after 15 minutes without visitors, so the first visit
+after a pause can take up to a minute.
+
+Run the same image locally:
+
+```bash
+docker build -t safe-route .
+docker run --env-file backend/.env -e DJANGO_DEBUG=False -p 8000:8000 safe-route
+```
 
 ## Walkthrough
 

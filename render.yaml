@@ -1,0 +1,14 @@
+# Render blueprint: one free web service built from the Dockerfile.
+services:
+  - type: web
+    name: safe-route
+    runtime: docker
+    plan: free
+    envVars:
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DJANGO_DEBUG
+        value: "False"
+      # Set this one by hand in the dashboard. It is never stored in the repo.
+      - key: TOMTOM_API_KEY
+        sync: false
